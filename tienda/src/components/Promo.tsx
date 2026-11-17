@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../state/store';
 import { cutoffWithDate } from '../lib/delivery';
 import { promoActive, tierText, type Quote } from '../lib/shipping';
-import type { Promo } from '../lib/types';
+import type { Product, Promo } from '../lib/types';
+import { money } from '../lib/money';
 
 const cajas = (n: number) => `${n} ${n === 1 ? 'caja' : 'cajas'}`;
 
@@ -147,5 +148,36 @@ export function PromoCartNote({ q }: { q: Quote }) {
         : q.promoName ? '¡Llegaste a la mejor opción!' : null}
       {q.promoExcluded && <> Los productos con precio especial (como la lasaña de lanzamiento) no suman cajas ni llevan el descuento de la promo.</>}
     </p>
+  );
+}
+
+/**
+ * Ahorro real por pack en un producto: lo que paga por caja llevando N cajas (pueden ser de distintos gustos),
+ * con el % de la promo vigente. Igual que create_order (% sobre el total de los productos). Solo opciones con %.
+ */
+export function packSavings(promo: Promo, price: number) {
+  return [...promo.tiers].filter((t) => t.pct > 0 && t.minBoxes > 1).sort((a, b) => a.minBoxes - b.minBoxes).map((t) => {
+    const full = price * t.minBoxes;
+    const save = Math.round((full * t.pct) / 100);
+    return { boxes: t.minBoxes, pct: t.pct, each: Math.round((full - save) / t.minBoxes), total: full - save, save };
+  });
+}
+
+/** "Llevando 3: $10.350 c/u · ahorrás $3.450". compact = solo el primer pack (tarjetas). */
+export function PackSavings({ product, compact = false }: { product: Pick<Product, 'price' | 'countsAsBox' | 'promoEligible' | 'pastaType'>; compact?: boolean }) {
+  const promo = useActivePromo();
+  if (!promo || product.countsAsBox === false || product.promoEligible === false) return null;
+  const packs = packSavings(promo, product.price);
+  if (!packs.length) return null;
+  const shown = compact ? packs.slice(0, 1) : packs;
+  return (
+    <ul className={'packs' + (compact ? ' packs-compact' : '')} aria-label="Ahorro por cantidad">
+      {shown.map((p) => (
+        <li key={p.boxes}>
+          <b>Llevando {p.boxes}:</b> {money(p.each)} c/u <span className="packs-save">· ahorrás {money(p.save)}</span>
+        </li>
+      ))}
+      {!compact && <li className="packs-note">Podés combinar gustos: cuentan todas las cajas del pedido.</li>}
+    </ul>
   );
 }

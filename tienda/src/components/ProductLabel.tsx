@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { Product } from '../lib/types';
 import { productKind } from '../lib/types';
 import { Price } from './Price';
+import { PackSavings } from './Promo';
 import { useStore } from '../state/store';
 import { ProductCover } from './ProductMediaView';
 import { Icon } from './Icon';
@@ -51,6 +52,7 @@ export function ProductLabel({ product, size = 'm', eager = false, level = 3, pa
               </button>
             )}
           </div>
+          {!soldOut && <PackSavings product={product} compact />}
         </div>
       </div>
     </article>

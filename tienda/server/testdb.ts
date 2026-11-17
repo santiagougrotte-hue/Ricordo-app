@@ -19,7 +19,9 @@ export async function freshDb(withExamples = true): Promise<{ q: Query; pool: pg
   }
   if (withExamples) await pool.query(examples);
   // La promo (Día de la Madre) tiene fechas reales: apagada salvo en sus propias pruebas.
-  await pool.query('update store_settings set promo_enabled = false');
+  // Las pruebas de promo se escribieron con la del Día de la Madre (la de packs tiene las suyas).
+  await pool.query(`update store_settings set promo_enabled = false, promo_name = 'Día de la Madre', promo_theme = 'madre', promo_message = '',
+    promo_tiers = '[{"minBoxes":3,"pct":10,"gifts":0},{"minBoxes":4,"pct":15,"gifts":1},{"minBoxes":5,"pct":15,"gifts":2}]'`);
   return { q: poolQuery(pool), pool };
 }
 

@@ -5,7 +5,7 @@ import { EXAMPLE_IDS, SEED_LOCALITIES, SEED_PRODUCTS, SEED_SETTINGS, SEED_ZONES 
 import type { AdminOrder, AdminSettings, ShippingConfig } from './adminTypes';
 import type { Coupon, CouponUse } from '../coupons';
 
-const KEY = 'ricordo-demo-db-v25';
+const KEY = 'ricordo-demo-db-v26';
 const CHANNEL = 'ricordo-demo';
 
 export interface DemoDb {

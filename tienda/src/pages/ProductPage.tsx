@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useStore } from '../state/store';
 import { PASTA_LABEL, productKind, productTitle } from '../lib/types';
 import { Price } from '../components/Price';
+import { PackSavings } from '../components/Promo';
 import { Gallery } from '../components/Gallery';
 import { InViewVideo, srcSet, videoPoster } from '../components/ProductMediaView';
 import { cutoffWithDate, deliverySentence } from '../lib/delivery';
@@ -72,6 +73,7 @@ export function ProductPage() {
 
           <div className="pdp-buy">
             <Price product={product} large />
+            <PackSavings product={product} />
             {low && <p className="hand low">¡quedan {product.stock}!</p>}
             {soldOut ? (
               <p className="block-reason">Este gusto se agotó. Volvemos a tenerlo en la próxima tanda.</p>

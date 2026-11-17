@@ -274,9 +274,10 @@ export const SEED_SETTINGS: StoreSettings = {
   cutoffWeekday: 4,
   cutoffTime: '13:00',
   promo: {
-    enabled: true, name: 'Día de la Madre', startsAt: '2026-10-01T03:00:00.000Z', endsAt: '2026-10-19T03:00:00.000Z',
-    tiers: [{ minBoxes: 3, pct: 10, gifts: 0 }, { minBoxes: 4, pct: 15, gifts: 1 }, { minBoxes: 5, pct: 15, gifts: 2 }],
+    enabled: true, name: 'Packs Ricordo', startsAt: '2026-11-17T03:00:00.000Z', endsAt: '2099-12-31T03:00:00.000Z',
+    tiers: [{ minBoxes: 3, pct: 10, gifts: 0 }, { minBoxes: 5, pct: 15, gifts: 0 }],
     giftProductId: '00000000-0000-4000-8000-000000000020', giftName: 'Salsa de tomate',
-    theme: 'madre', message: '',
+    theme: 'general', message: 'Llevá 3 cajas y ahorrá 10% · llevá 5 y ahorrá 15% (podés combinar gustos)',
   },
+
 };
