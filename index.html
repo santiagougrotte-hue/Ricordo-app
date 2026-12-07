@@ -729,12 +729,10 @@ svg.chart{width:100%; height:150px; overflow:visible;}
   <div style="font-size:12.5px; color:var(--text-faint); margin-bottom:14px;">Recomposición corporal · Proteína fija: <span class="mono" style="color:var(--accent);">185 g/día</span></div>
 
   <div class="tabs" id="nutri-day-tabs">
-    <div class="tab active" data-nday="lunes"     onclick="Nutricion.setDay('lunes')">Lunes</div>
-    <div class="tab"        data-nday="martes"    onclick="Nutricion.setDay('martes')">Martes</div>
-    <div class="tab"        data-nday="miercoles" onclick="Nutricion.setDay('miercoles')">Miércoles</div>
-    <div class="tab"        data-nday="jueves"    onclick="Nutricion.setDay('jueves')">Jueves</div>
-    <div class="tab"        data-nday="viernes"   onclick="Nutricion.setDay('viernes')">Viernes</div>
-    <div class="tab"        data-nday="finde"     onclick="Nutricion.setDay('finde')">Finde</div>
+    <div class="tab active" data-nday="descanso" onclick="Nutricion.setDay('descanso')">Descanso</div>
+    <div class="tab"        data-nday="futbol"   onclick="Nutricion.setDay('futbol')">Fútbol</div>
+    <div class="tab"        data-nday="gym"      onclick="Nutricion.setDay('gym')">Gimnasio</div>
+    <div class="tab"        data-nday="boxeo"    onclick="Nutricion.setDay('boxeo')">Boxeo</div>
   </div>
 
   <div id="nutricion-day-content" style="margin-top:14px;"></div>
@@ -1388,7 +1386,84 @@ const EX = {
     errors:['Pausa entre los saltos','Caída sin control'], progreg:'Progresión: 3 saltos seguidos.', video:'double broad jump'},
   skater_sprint_frenada:{name:'Skater jump + sprint 5 m + frenada en 3 pasos', cat:'Pliometría', muscles:'Glúteo medio, aductores, cuádriceps', goal:'Potencia lateral, aceleración y desaceleración',
     desc:'Skater jump con caída clavada, sprint de 5 m y frenar en 3 pasos bajando el centro de gravedad.',
-    errors:['Frenar con el torso erguido','Rodilla hacia adentro al frenar'], progreg:'Progresión: frenar en 2 pasos o sprint más largo.', video:'skater jump sprint deceleration drill'}
+    errors:['Frenar con el torso erguido','Rodilla hacia adentro al frenar'], progreg:'Progresión: frenar en 2 pasos o sprint más largo.', video:'skater jump sprint deceleration drill'},
+
+  // Agregados desde Instagram / ajustes del plan
+  banded_trap_bar_deadlift:{name:'Trap Bar Deadlift con Bandas', cat:'Potencia', muscles:'Glúteos, isquiotibiales, espalda, cuádriceps', goal:'Potencia de cadera con poca flexión de rodilla',
+    desc:'Con barra hexagonal y bandas, levantar de forma explosiva y bajar controlado. La banda suma resistencia hacia la parte alta del movimiento.',
+    errors:['Redondear la espalda','Bajar la barra sin control'], progreg:'Progresión: más resistencia de banda o más carga manteniendo la velocidad.', video:'banded trap bar deadlift'},
+  power_clean_step:{name:'Power Clean con Step al Cajón', cat:'Potencia', muscles:'Cadena posterior, trapecio, cuádriceps', goal:'Potencia de cuerpo completo con apoyo unipodal',
+    desc:'Cargada de potencia y, al recibir la barra, subir un pie al cajón. Bajar y repetir alternando el pie.',
+    errors:['Tirar con los brazos antes de extender la cadera','Recibir la barra con los codos bajos'], progreg:'Regresión: solo la cargada, sin step. Progresión: más carga o cajón más alto.', video:'power clean step up'},
+  explosive_pin_press:{name:'Press Explosivo desde Pines', cat:'Potencia', muscles:'Hombros, tríceps, core', goal:'Potencia de empuje vertical',
+    desc:'Press de hombros con mancuernas o barra partiendo desde pines, sin fase excéntrica previa. Empujar lo más rápido posible, parado o sentado.',
+    errors:['Arquear la espalda al empujar','Perder velocidad por usar demasiada carga'], progreg:'Progresión: aumentar carga conservando la velocidad.', video:'explosive pin shoulder press'},
+  sa_medball_throw:{name:'Lanzamiento de Balón Medicinal a un Brazo', cat:'Potencia', muscles:'Core, hombro, cadera', goal:'Potencia rotacional y de empuje unilateral',
+    desc:'Lanzar el balón con un solo brazo contra la pared o a un compañero, rotando cadera y tronco.',
+    errors:['Lanzar solo con el brazo','No rotar la cadera'], progreg:'Progresión: balón más pesado o mayor distancia.', video:'single arm medicine ball throw'},
+  hk_medball_wall_throw:{name:'Lanzamiento de Balón a la Pared (Media Rodilla)', cat:'Potencia', muscles:'Core, oblicuos, hombro', goal:'Potencia rotacional desde posición estable',
+    desc:'En media rodilla, lanzar el balón con rotación contra la pared y atraparlo. Usar una colchoneta debajo de la rodilla.',
+    errors:['Rodilla de atrás muy adelantada','Rotar solo los hombros'], progreg:'Progresión: balón más pesado o lanzamientos más rápidos.', video:'half kneeling medicine ball wall throw'},
+  db_box_jump:{name:'Salto al Cajón con Mancuernas', cat:'Pliometría', muscles:'Cuádriceps, glúteos, gemelos', goal:'Potencia vertical con carga liviana',
+    desc:'Con una mancuerna en cada mano a los costados, saltar al cajón y bajar caminando.',
+    errors:['Aterrizar con rodillas hacia adentro','Bajar saltando en vez de caminar'], progreg:'Progresión: más altura de cajón o más carga.', video:'dumbbell box jump'},
+  sl_iso_hold_box_jump:{name:'Salto al Cajón con Isométrico Unipodal', cat:'Pliometría', muscles:'Cuádriceps, glúteos, estabilidad', goal:'Potencia vertical y control de una pierna',
+    desc:'Mantener 2-3 segundos la posición de media sentadilla en una pierna y saltar al cajón. Empezar con cajón de 40-60 cm.',
+    errors:['Cajón demasiado alto','Perder la alineación de la rodilla'], progreg:'Progresión: subir la altura del cajón de a poco.', video:'single leg isometric hold box jump'},
+  resisted_pogo:{name:'Pogo Jumps con Banda', cat:'Pliometría', muscles:'Gemelos, tendón de Aquiles', goal:'Rigidez y reactividad del pie',
+    desc:'Saltos cortos y rápidos usando solo el tobillo, con una banda que ofrece resistencia.',
+    errors:['Flexionar demasiado las rodillas','Contacto lento con el piso'], progreg:'Progresión: más repeticiones o más resistencia de banda.', video:'resisted pogo jumps band'},
+  hurdle_hops:{name:'Saltos de Valla / Step-Over Pliométrico', cat:'Pliometría', muscles:'Cuádriceps, glúteos, gemelos', goal:'Reactividad y potencia de salto repetido',
+    desc:'Saltar sobre vallas bajas con aterrizaje controlado, o pasar por encima de ellas con step-over explosivo.',
+    errors:['Aterrizaje ruidoso o sin control','Vallas demasiado altas'], progreg:'Progresión: más vallas o más altura de a poco.', video:'hurdle hops plyometric'},
+  landmine_press_seated:{name:'Press Landmine Sentado', cat:'Hipertrofia', muscles:'Hombros, pecho, tríceps', goal:'Empuje con trayectoria cómoda para el hombro',
+    desc:'Sentado con la barra apoyada en el rincón de landmine, empujar hacia arriba y adelante.',
+    errors:['Arquear la espalda','Encoger los hombros'], progreg:'Progresión: aumentar carga o pasar a un solo brazo.', video:'seated landmine press'},
+  hk_db_press:{name:'Press Militar con Mancuernas en Media Rodilla', cat:'Hipertrofia', muscles:'Hombros, core, glúteo', goal:'Empuje vertical con estabilidad de cadera y core',
+    desc:'Un pie adelante apoyado y la otra rodilla en el piso con colchoneta. Glúteo de atrás apretado, costillas abajo, y presionar las mancuernas por encima de la cabeza.',
+    errors:['Arquear la espalda al subir','Inclinarse hacia un costado'], progreg:'Progresión: más carga cuando las 3 series salen prolijas.', video:'half kneeling dumbbell shoulder press'},
+  reverse_landmine_pistol:{name:'Pistol Squat Reverso con Landmine', cat:'Fuerza', muscles:'Cuádriceps, glúteos', goal:'Fuerza unilateral con ayuda de la barra',
+    desc:'Con la barra en landmine como contrapeso, bajar en una pierna controlando la rodilla y volver a subir.',
+    errors:['Perder el control al bajar','Rodilla hacia adentro'], progreg:'Progresión: más carga de a poco.', video:'reverse landmine pistol squat'},
+  seated_hamstring_tantrums:{name:'Seated Hamstring Tantrums', cat:'Accesorio', muscles:'Isquiotibiales', goal:'Fuerza y velocidad de isquios para sprint y prevención',
+    desc:'Sentado, llevar el talón hacia atrás contra una banda y volver rápido, alternando piernas con ritmo alto.',
+    errors:['Mover el tronco','Ir demasiado lento'], progreg:'Progresión: más resistencia de banda.', video:'seated hamstring tantrums band'},
+  sl_calf_raise_hold:{name:'Elevación de Talones Unipodal con Pausa', cat:'Accesorio', muscles:'Gemelos, sóleo, Aquiles', goal:'Resistencia de gemelos y tendón de Aquiles',
+    desc:'En una pierna, subir al máximo y sostener 20-30 segundos controlando el equilibrio.',
+    errors:['Rotar el tobillo','Perder altura durante la pausa'], progreg:'Progresión: agregar carga en mano.', video:'single leg calf raise hold'},
+  rapid_plate_taps:{name:'Rapid Plate Taps Unipodal', cat:'Movilidad', muscles:'Pie, tobillo, flexores de cadera', goal:'Activación y velocidad de pie',
+    desc:'Parado en una pierna, tocar rápido un disco o cajón con el otro pie, manteniendo el tronco firme.',
+    errors:['Perder el equilibrio','Tocar con poca velocidad'], progreg:'Progresión: más tiempo o más velocidad.', video:'single leg rapid plate taps'},
+  band_sl_pallof:{name:'Pallof Unipodal con Banda', cat:'Core', muscles:'Oblicuos, glúteo medio', goal:'Anti-rotación con estabilidad en una pierna',
+    desc:'Parado en una pierna con la rodilla elevada, sostener una banda al frente con las manos y resistir la rotación.',
+    errors:['Rotar el tronco','Perder el equilibrio'], progreg:'Progresión: más resistencia de banda.', video:'single leg pallof press band'},
+  v_up_medball:{name:'V-Up con Balón Medicinal', cat:'Core', muscles:'Recto abdominal, flexores de cadera', goal:'Flexión de tronco y potencia de core',
+    desc:'Acostado, con un balón entre los pies y los brazos arriba, unir pies y manos formando una V.',
+    errors:['Balancear sin control','Arquear la zona lumbar'], progreg:'Progresión: balón más pesado.', video:'medicine ball v up'},
+  side_plank_medball:{name:'Plancha Lateral con Balón', cat:'Core', muscles:'Oblicuos, glúteo medio', goal:'Estabilidad lateral',
+    desc:'Apoyado sobre un antebrazo en plancha lateral, con un balón sostenido contra el pecho.',
+    errors:['Dejar caer la cadera','Rotar el tronco'], progreg:'Progresión: más tiempo o balón más pesado.', video:'side plank medicine ball'},
+  side_plank_knee_drive:{name:'Plancha Lateral con Rodilla al Pecho', cat:'Core', muscles:'Oblicuos, glúteo medio, hombro', goal:'Estabilidad lateral dinámica',
+    desc:'En plancha lateral con la mano arriba, llevar la rodilla hacia el codo y volver sin perder la línea.',
+    errors:['Caer la cadera','Moverse con impulso'], progreg:'Progresión: sumar mancuerna liviana.', video:'side plank knee drive'},
+  plank_band_leg:{name:'Plancha con Pie sobre Disco y Banda', cat:'Core', muscles:'Recto abdominal, glúteos', goal:'Anti-extensión con exigencia de glúteo',
+    desc:'En plancha con un pie apoyado en un disco, resistir la banda mientras se mantiene la cadera quieta.',
+    errors:['Hundir la cadera','Rotar la pelvis'], progreg:'Progresión: más resistencia de banda.', video:'plank band leg anti extension'},
+  medball_crawl:{name:'Arrastre con Balón Medicinal', cat:'Core', muscles:'Core, hombro, dorsal', goal:'Potencia y control de core',
+    desc:'En posición de plancha, empujar el balón hacia adelante y arrastrarse controlando la cadera.',
+    errors:['Balancear la cadera','Encoger los hombros'], progreg:'Progresión: más distancia o balón más pesado.', video:'medicine ball crawl core'},
+  bear_crawl_var:{name:'Bear Crawl y Variantes', cat:'Core', muscles:'Core, hombro, cuádriceps', goal:'Control del tronco con movimiento',
+    desc:'Avanzar en cuatro apoyos con las rodillas apenas despegadas del piso, hacia adelante o lateral.',
+    errors:['Subir la cadera','Perder la espalda plana'], progreg:'Progresión: ritmo más rápido o sumar peso.', video:'bear crawl variations'},
+  rotational_db_row:{name:'Remo Rotacional con Mancuerna', cat:'Core', muscles:'Dorsal, oblicuos, hombro', goal:'Tracción con rotación y estabilidad',
+    desc:'Desde plancha o con una mano en un banco, remar la mancuerna y rotar el tronco abriendo el pecho al costado.',
+    errors:['Rotar solo los hombros','Perder la cadera estable'], progreg:'Progresión: más carga de a poco.', video:'rotational dumbbell row plank'},
+  bridge_single_arm_press:{name:'Press a un Brazo en Puente de Glúteo', cat:'Core', muscles:'Glúteos, pecho, tríceps, core', goal:'Estabilidad de cadera con empuje unilateral',
+    desc:'Acostado en puente de glúteo con las caderas arriba, presionar una mancuerna con un brazo.',
+    errors:['Dejar caer la cadera','Arquear la espalda'], progreg:'Progresión: más carga o puente en una pierna.', video:'single arm dumbbell press glute bridge'},
+  side_plank_cable_row:{name:'Plancha Lateral con Remo en Polea', cat:'Core', muscles:'Oblicuos, dorsal', goal:'Estabilidad lateral con tracción',
+    desc:'En plancha lateral, remar la polea con el brazo de arriba sin mover la cadera.',
+    errors:['Rotar el tronco','Dejar caer la cadera'], progreg:'Progresión: más carga.', video:'side plank cable row'}
 };
 
 /* ---------- Categorías funcionales (independiente de cat de biblioteca) ---------- */
@@ -1467,6 +1542,15 @@ const FUNC_CAT = {
   landmine_rotacional:'CORE', hollow_hold:'CORE', elevaciones_piernas_colgado:'CORE',
   sentadilla_unipodal_cajon_kb:'FUERZA', step_up_alto:'FUERZA', dominadas_pronas:'FUERZA',
   salto_horizontal_rebote:'PLIOMETRÍA', skater_sprint_frenada:'PLIOMETRÍA',
+  // Agregados (Instagram / ajustes)
+  banded_trap_bar_deadlift:'POTENCIA', power_clean_step:'POTENCIA', explosive_pin_press:'POTENCIA',
+  sa_medball_throw:'POTENCIA', hk_medball_wall_throw:'POTENCIA',
+  db_box_jump:'PLIOMETRÍA', sl_iso_hold_box_jump:'PLIOMETRÍA', resisted_pogo:'PLIOMETRÍA', hurdle_hops:'PLIOMETRÍA',
+  landmine_press_seated:'HIPERTROFIA', hk_db_press:'HIPERTROFIA', reverse_landmine_pistol:'FUERZA',
+  seated_hamstring_tantrums:'ROBUSTEZ', sl_calf_raise_hold:'ROBUSTEZ', rapid_plate_taps:'MOVILIDAD',
+  band_sl_pallof:'CORE', v_up_medball:'CORE', side_plank_medball:'CORE', side_plank_knee_drive:'CORE',
+  plank_band_leg:'CORE', medball_crawl:'CORE', bear_crawl_var:'CORE', rotational_db_row:'CORE',
+  bridge_single_arm_press:'CORE', side_plank_cable_row:'CORE',
 };
 
 /* ---------- Generador de programa 12 semanas ---------- */
@@ -1549,7 +1633,7 @@ const Program = {
     };
     const warmD1 = blk(1,'CALENTAMIENTO','movilidad','~5 min','1 vuelta. 10-15 s entre ejercicios.',[
       mk('hip_locks_banda',1,'8/8','—','libre'), mk('hip_9090_inclinacion',1,'6/6'), mk('psoas_flex_rodilla',1,'6/6'),
-      mk('gato_superman',1,'6 + 6/6'), mk('plancha_fitball_empuje',1,'15') ]);
+      mk('gato_superman',1,'6 + 6/6'), mk('plancha_fitball_empuje',1,'15'), mk('rapid_plate_taps',1,'10s/lado') ]);
     const cinta = blk(1,'CINTA — RESISTENCIA INTERMITENTE','cardio','~12-17 min',
       '2 min de trote progresivo (8→10 km/h) y después rondas de 30 s a 14-15 km/h + 30 s a 5 km/h. Arranca en 10 rondas y suma 1 por sesión hasta 15.',
       [mk('cinta_intervalos',1,'10-15 rondas','7')], {workSec:30, workSpeed:14, restSec:30, restSpeed:5});
@@ -1566,11 +1650,11 @@ const Program = {
         blk(5,'SUPERSERIE B — PECHO + ESPALDA','fuerza','~8 min','Press inclinado 3 series, remo 2.',[
           mk('press_inclinado_barra',3,'6-8','RPE 8','libre','B1'), mk('remo_mancuerna',2,'8-10','RPE 8','libre','B2') ],
           {supNote:'Ronda 3: solo press inclinado.'}),
-        blk(6,'TRISERIE C — HOMBRO + ISQUIOS + CUÁDRICEPS','hipertrofia','~6 min','Extensión con el respaldo reclinado al máximo.',[
-          mk('press_militar_mancuernas',2,'8-10','RPE 8','libre','C1'), mk('nordic_curl',2,'4-6','—','—','C2'), mk('extension_cuadriceps_reclinada',2,'10-12','RPE 8','libre','C3') ]),
-        blk(7,'BRAZOS','brazos','~4 min','',[ mk('press_frances_barra_w',2,'10-12','RPE 8','libre','D1'), mk('curl_biceps_barra_w',2,'10-12','RPE 8','libre','D2') ]),
+        blk(6,'TRISERIE C — HOMBRO + ISQUIOS + CUÁDRICEPS','hipertrofia','~6 min','Press militar con un pie adelante y la otra rodilla apoyada (colchoneta). Extensión con el respaldo reclinado al máximo.',[
+          mk('hk_db_press',2,'8-10/lado','RPE 8','libre','C1'), mk('nordic_curl',2,'4-6','—','—','C2'), mk('extension_cuadriceps_reclinada',2,'10-12','RPE 8','libre','C3') ]),
+        blk(7,'BRAZOS + GEMELOS','brazos','~6 min','',[ mk('press_frances_barra_w',2,'10-12','RPE 8','libre','D1'), mk('curl_biceps_barra_w',2,'10-12','RPE 8','libre','D2'), mk('sl_calf_raise_hold',2,'20-30s/pierna','—','—','D3') ]),
         blk(8,'CORE COMPLETO','core','~6 min','Anti-extensión · anti-rotación · anti-flexión lateral · flexión con carga.',[
-          mk('rueda_abdominal',2,'8','—','—','E1'), mk('pallof_press',2,'8/lado','—','libre','E2'), mk('plancha_lateral',2,'25s/lado','—','—','E3'), mk('cable_crunch',2,'12','—','libre','E4') ]),
+          mk('rueda_abdominal',2,'8','—','—','E1'), mk('band_sl_pallof',2,'8/lado','—','libre','E2'), mk('side_plank_knee_drive',2,'8/lado','—','—','E3'), mk('cable_crunch',2,'12','—','libre','E4') ]),
       ];
     }
     if(day===1){ // ===== SEMANA A · DÍA 2 =====
@@ -1585,7 +1669,7 @@ const Program = {
         blk(7,'TRISERIE C — ISQUIOS + RECTO FEMORAL + HOMBRO','hipertrofia','~6 min','Reverse nordic: recorrido que puedas controlar sin quebrar la cadera.',[
           mk('peso_muerto_rumano_barra',2,'8-10','RPE 8','libre','C1'), mk('reverse_nordic',2,'6-8','—','—','C2'), mk('lateral_raise',2,'12-15','RPE 8','libre','C3') ]),
         blk(8,'CORE COMPLETO','core','~6 min','Anti-flexión lateral · rotación potente · anti-extensión · flexión de cadera.',[
-          mk('copenhagen_plank',2,'20s/lado','—','—','E1'), mk('med_ball_rotational_throw',2,'5/lado','—','libre','E2'), mk('dead_bug',2,'8/lado','—','libre','E3'), mk('elevaciones_piernas_colgado',2,'10','—','—','E4') ]),
+          mk('copenhagen_plank',2,'20s/lado','—','—','E1'), mk('sa_medball_throw',2,'5/lado','—','libre','E2'), mk('plank_band_leg',2,'20s/lado','—','—','E3'), mk('elevaciones_piernas_colgado',2,'10','—','—','E4') ]),
       ];
     }
     if(day===2){ // ===== SEMANA B · DÍA 1 =====
@@ -1600,9 +1684,9 @@ const Program = {
           {supNote:'Ronda 3: solo press inclinado.'}),
         blk(6,'SUPERSERIE C — GLÚTEO + DORSAL','hipertrofia','~6 min','',[
           mk('hip_thrust',2,'8-10','RPE 8','libre','C1'), mk('lat_pulldown',2,'10-12','RPE 8','libre','C2') ]),
-        blk(7,'BRAZOS','brazos','~4 min','',[ mk('triceps_pushdown',2,'10-12','RPE 8','libre','D1'), mk('hammer_curl',2,'10-12','RPE 8','libre','D2') ]),
+        blk(7,'BRAZOS + ISQUIOS','brazos','~6 min','',[ mk('triceps_pushdown',2,'10-12','RPE 8','libre','D1'), mk('hammer_curl',2,'10-12','RPE 8','libre','D2'), mk('seated_hamstring_tantrums',2,'8-10/pierna','—','libre','D3') ]),
         blk(8,'CORE COMPLETO','core','~6 min','Anti-extensión · rotación con carga · anti-flexión lateral · flexión de cadera.',[
-          mk('stir_the_pot',2,'6/sentido','—','—','E1'), mk('landmine_rotacional',2,'6/lado','—','libre','E2'), mk('suitcase_carry',2,'20 m/lado','—','libre','E3'), mk('elevaciones_piernas_colgado',2,'10','—','—','E4') ]),
+          mk('stir_the_pot',2,'6/sentido','—','—','E1'), mk('landmine_rotacional',2,'6/lado','—','libre','E2'), mk('side_plank_cable_row',2,'8/lado','—','libre','E3'), mk('elevaciones_piernas_colgado',2,'10','—','—','E4') ]),
       ];
     }
     // ===== SEMANA B · DÍA 2 =====
@@ -1614,8 +1698,8 @@ const Program = {
         {roundRest:90, transitionRest:'≤15 s'}),
       blk(6,'SUPERSERIE B — DOMINADAS + FONDOS','fuerza','~6 min','',[
         mk('dominadas_pronas',2,'6-8','RPE 8','—','B1'), mk('fondos',2,'8-10','RPE 8','—','B2') ],{roundRest:75}),
-      blk(7,'TRISERIE C — ISQUIOS + CUÁDRICEPS + HOMBRO','hipertrofia','~6 min','Sillón con el respaldo reclinado al máximo.',[
-        mk('curl_femoral',2,'10-12','RPE 8','libre','C1'), mk('sillon_cuadriceps_unipodal',2,'8-10/lado','RPE 8','libre','C2'), mk('lateral_raise',2,'12-15','RPE 8','libre','C3') ]),
+      blk(7,'TRISERIE C — ISQUIOS + CUÁDRICEPS + HOMBRO','hipertrofia','~6 min','Sillón con el respaldo reclinado al máximo. Press landmine sentado, sin arquear la espalda.',[
+        mk('curl_femoral',2,'10-12','RPE 8','libre','C1'), mk('sillon_cuadriceps_unipodal',2,'8-10/lado','RPE 8','libre','C2'), mk('landmine_press_seated',2,'8-10/lado','RPE 8','libre','C3') ]),
       blk(8,'CORE COMPLETO','core','~6 min','Anti-flexión lateral · anti-rotación · anti-extensión · flexión con carga.',[
         mk('copenhagen_plank',2,'20s/lado','—','—','E1'), mk('pallof_arrodillado',2,'8/lado','—','libre','E2'), mk('hollow_hold',2,'25s','—','—','E3'), mk('cable_crunch',2,'12','—','libre','E4') ]),
     ];
@@ -2987,69 +3071,58 @@ if('serviceWorker' in navigator){
 /* ---------- Nutrición ---------- */
 const NUTRI = {
   plateMethods:[
-    {quad:'½ Verduras / frutas', detail:'Color y volumen en cada comida, sin restricción.'},
-    {quad:'¼ Proteína', detail:'Carne magra, pollo, pescado, huevo, legumbres.'},
-    {quad:'¼ Hidratos', detail:'Arroz, papa, batata, pasta, pan, legumbres.'},
-    {quad:'+ Grasa de calidad', detail:'Aceite de oliva, palta, frutos secos — una porción por comida.'}
+    {quad:'½ Verduras', detail:'Volumen y color en cada comida, sin límite.'},
+    {quad:'½ Proteína (almuerzo)', detail:'Carne, pollo o pescado, 200-250 g cocido. Sin hidratos.'},
+    {quad:'¼ Proteína (cena)', detail:'Sin carne ni pescado: huevos, ricota/queso, tofu o legumbres.'},
+    {quad:'¼ Hidratos (cena)', detail:'Arroz, pasta, papa o batata. Se mide en tazas.'}
   ],
-  plateRule:'El cuadrante de hidratos se llena entero si la comida está cerca del entreno, y se achica (más verdura/grasa) si está lejos.',
+  plateRule:'El almuerzo siempre va sin hidratos. Los hidratos van en el desayuno, la merienda (pre-entreno) y la cena (post-entreno), según el tipo de día.',
   days:{
-    lunes:{label:'Lunes · Boxeo + producción', kcal:'~2800–3000 kcal', intensity:'Intenso', meals:[
-      {name:'Desayuno', sub:'Pre-boxeo · liviano', opts:['Avena (50 g) + leche (200 ml) + miel (10 g)','2 tostadas (60 g) + mantequilla de maní (20 g) + café','2 huevos revueltos (120 g) + 1 rodaja de pan (30 g)']},
-      {name:'Almuerzo', sub:'Post-boxeo · comida fuerte del día', opts:['Pollo grillado (200 g) + arroz (150 g cocido) + ensalada + aceite de oliva','Carne magra (200 g) + puré de batata (200 g) + verduras salteadas','Sorrentinos Ricordo + salsa liviana + proteína extra (pollo o atún 150 g)']},
-      {name:'Merienda', sub:'Recuperación', opts:['Yogur (200 g) + frutos secos (30 g) + 1 fruta (120 g)','2 huevos duros (120 g) + palta (60 g)']},
-      {name:'Cena', sub:'Mantenimiento — proteína alta', opts:['Pescado (180 g) + verduras al horno + palta (60 g)','Milanesa de pollo al horno (180 g) + ensalada grande + aceite de oliva','Carne (180 g) + verduras salteadas + aceite de oliva']},
-      {name:'Colación nocturna', sub:'Opcional — antes de dormir', opts:['Yogur (200 g) + frutos secos (20 g)']}
+    descanso:{label:'Descanso (solo caminata)', kcal:'~2100 kcal · 3 porciones de hidrato', intensity:'Descanso', meals:[
+      {name:'Desayuno', sub:'1 porción de hidrato', opts:['2 rebanadas de pan + 3 huevos + café','Avena (50 g) + yogur griego + 1 fruta']},
+      {name:'Almuerzo', sub:'Sin hidratos · ½ verduras + ½ proteína', opts:['Pollo, carne magra o pescado (200-250 g cocido) + ensalada grande + aceite de oliva','Carne al horno + verduras salteadas + palta (¼)','Milanesa al horno + verduras + ensalada']},
+      {name:'Merienda', sub:'1 porción de hidrato', opts:['Yogur griego + 1 fruta + frutos secos (20 g)','Queso (50 g) + 1 fruta']},
+      {name:'Cena', sub:'1 porción (1 taza) de hidrato · sin carne ni pescado', opts:['3 huevos o tortilla de verduras + arroz o papa + verduras','Ricota o queso + pasta (Ricordo) + verduras salteadas','Tofu o legumbres + arroz + verduras al horno']},
+      {name:'Antes de dormir', sub:'1 scoop de proteína', opts:['1 scoop de proteína con leche o agua']}
     ]},
-    martes:{label:'Martes · Fútbol', kcal:'~2700–2800 kcal', intensity:'Medio / Intenso', meals:[
-      {name:'Desayuno', sub:'Pre-fútbol · liviano', opts:['2 tostadas (60 g) + 1 banana (120 g) + café','Avena (40 g) + leche (200 ml) + miel (10 g)','2 huevos revueltos (120 g) + 1 rodaja de pan (30 g)']},
-      {name:'Almuerzo', sub:'Post-fútbol · comida fuerte del día', opts:['Pollo grillado (180 g) + arroz (130 g cocido) + ensalada + aceite de oliva','Carne magra (180 g) + puré de batata (180 g) + verduras salteadas','Sorrentinos Ricordo + salsa liviana + proteína extra (pollo 150 g)']},
-      {name:'Merienda', sub:'Hidrato bajo', opts:['Yogur (200 g) + frutos secos (25 g) + 1 fruta chica (100 g)','2 huevos duros (120 g) + palta (50 g)']},
-      {name:'Cena', sub:'Reducida en hidratos', opts:['Pescado (170 g) + verduras al horno + palta (50 g)','Milanesa de pollo al horno (170 g) + ensalada grande + aceite de oliva','Revuelto de verduras + 3 huevos (180 g) + queso (30 g)']},
-      {name:'Colación nocturna', sub:'Opcional', opts:['Yogur (150 g) + frutos secos (20 g)']}
+    futbol:{label:'Fútbol', kcal:'~2300 kcal · 4 porciones de hidrato', intensity:'Medio', meals:[
+      {name:'Desayuno', sub:'1 porción de hidrato', opts:['2 rebanadas de pan + 3 huevos + café','Avena (50 g) + yogur griego + 1 fruta']},
+      {name:'Almuerzo', sub:'Sin hidratos · ½ verduras + ½ proteína', opts:['Pollo, carne magra o pescado (200-250 g cocido) + ensalada grande + aceite de oliva','Carne al horno + verduras salteadas + palta (¼)','Milanesa al horno + verduras + ensalada']},
+      {name:'Merienda / Pre-entreno', sub:'1,5 porciones de hidrato', opts:['Yogur griego + banana + 2 rebanadas de pan con mermelada','Tostadas + miel + café + 1 fruta']},
+      {name:'Cena / Post-entreno', sub:'1,5 porciones de hidrato · sin carne ni pescado', opts:['3 huevos o tortilla de verduras + arroz o papa + verduras','Ricota o queso + pasta (Ricordo) + verduras salteadas','Tofu o legumbres + arroz + verduras al horno']},
+      {name:'Antes de dormir', sub:'1 scoop de proteína', opts:['1 scoop de proteína con leche o agua']}
     ]},
-    miercoles:{label:'Miércoles · Gimnasio', kcal:'~2500–2600 kcal', intensity:'Medio', meals:[
-      {name:'Desayuno', sub:'Liviano', opts:['Café + 2 huevos (120 g)','Yogur (200 g) + frutos secos (25 g)']},
-      {name:'Pre-gym', sub:'60–90 min antes (si hay tiempo)', opts:['1 banana (120 g) o 1 fruta chica (100 g)']},
-      {name:'Almuerzo / Post-gym', sub:'Comida fuerte del día', opts:['Carne (160 g) + arroz (120 g cocido) + ensalada + aceite','Pollo (160 g) + fideos/ravioles Ricordo + salsa liviana','Pescado (160 g) + puré de papa (150 g) + verduras']},
-      {name:'Merienda', sub:'Hidrato bajo', opts:['Yogur (200 g) + nueces (25 g)','Queso port salut (50 g) + tomate (100 g)']},
-      {name:'Cena', sub:'Reducida en hidratos', opts:['Pollo (160 g) + ensalada grande + palta (50 g)','Pescado (160 g) + verduras salteadas + aceite de oliva','Tortilla de 3 huevos (180 g) + verduras + ensalada']},
-      {name:'Colación nocturna', sub:'Opcional', opts:['Yogur (150 g) + 1 fruta chica (100 g)']}
+    gym:{label:'Gimnasio', kcal:'~2500 kcal · 5 porciones de hidrato', intensity:'Intenso', meals:[
+      {name:'Desayuno', sub:'1 porción de hidrato', opts:['2 rebanadas de pan + 3 huevos + café','Avena (50 g) + yogur griego + 1 fruta']},
+      {name:'Almuerzo', sub:'Sin hidratos · ½ verduras + ½ proteína', opts:['Pollo, carne magra o pescado (200-250 g cocido) + ensalada grande + aceite de oliva','Carne al horno + verduras salteadas + palta (¼)','Milanesa al horno + verduras + ensalada']},
+      {name:'Merienda / Pre-entreno', sub:'2 porciones de hidrato', opts:['Yogur griego + banana + 2 rebanadas de pan con mermelada','Tostadas + miel + café + 1 fruta']},
+      {name:'Cena / Post-entreno', sub:'2 porciones (2 tazas) de hidrato · sin carne ni pescado', opts:['3 huevos o tortilla de verduras + arroz o papa + verduras','Ricota o queso + pasta (Ricordo) + verduras salteadas','Tofu o legumbres + arroz + verduras al horno']},
+      {name:'Antes de dormir', sub:'1 scoop de proteína', opts:['1 scoop de proteína con leche o agua']}
     ]},
-    jueves:{label:'Jueves · Fútbol', kcal:'~2700–2800 kcal', intensity:'Medio / Intenso', meals:[
-      {name:'Desayuno', sub:'Pre-fútbol · liviano', opts:['2 tostadas (60 g) + 1 banana (120 g) + café','Avena (40 g) + leche (200 ml) + miel (10 g)','2 huevos revueltos (120 g) + 1 rodaja de pan (30 g)']},
-      {name:'Almuerzo', sub:'Post-fútbol · comida fuerte del día', opts:['Pollo grillado (180 g) + arroz (130 g cocido) + ensalada + aceite de oliva','Carne magra (180 g) + puré de batata (180 g) + verduras salteadas','Sorrentinos Ricordo + salsa liviana + proteína extra (pollo 150 g)']},
-      {name:'Merienda', sub:'Hidrato bajo', opts:['Yogur (200 g) + frutos secos (25 g) + 1 fruta chica (100 g)','2 huevos duros (120 g) + palta (50 g)']},
-      {name:'Cena', sub:'Reducida en hidratos', opts:['Pescado (170 g) + verduras al horno + palta (50 g)','Milanesa de pollo al horno (170 g) + ensalada grande + aceite de oliva','Revuelto de verduras + 3 huevos (180 g) + queso (30 g)']},
-      {name:'Colación nocturna', sub:'Opcional', opts:['Yogur (150 g) + frutos secos (20 g)']}
-    ]},
-    viernes:{label:'Viernes · Gimnasio + producción', kcal:'~2500–2600 kcal', intensity:'Medio', meals:[
-      {name:'Desayuno', sub:'Liviano', opts:['Café + 2 huevos (120 g)','Yogur (200 g) + frutos secos (25 g)']},
-      {name:'Almuerzo', sub:'Hidratos moderados', opts:['Pollo (160 g) + ensalada grande + aceite de oliva','Pescado (160 g) + verduras salteadas + palta (50 g)','Carne (160 g) + verduras al horno']},
-      {name:'Merienda / Pre-gym', sub:'Hidrato antes del entreno', opts:['1 banana (120 g) + whey (30 g)','2 tostadas (60 g) + miel (15 g) + café','2 fetas de pan (60 g) + mantequilla de maní (20 g)']},
-      {name:'Cena / Post-gym', sub:'Comida fuerte del día', opts:['Carne (180 g) + arroz (120 g cocido) + ensalada','Pollo (180 g) + ravioles/sorrentinos Ricordo + salsa','Pescado (180 g) + puré de papa (150 g) + verduras']},
-      {name:'Colación nocturna', sub:'Opcional', opts:['Yogur (200 g) + frutos secos (20 g)']}
-    ]},
-    finde:{label:'Fin de semana · Descanso', kcal:'~2100–2200 kcal', intensity:'Descanso', meals:[
-      {name:'Desayuno', sub:'Sin apuro', opts:['Café + 2 huevos (120 g)','Yogur (200 g) + frutos secos (25 g)','Avena (40 g) + leche (200 ml) + 1 fruta (100 g)']},
-      {name:'Almuerzo', sub:'Proteína + grasa · hidrato chico', opts:['Pollo (160 g) + verduras + aceite de oliva — 1 papa chica opcional (100 g)','Pescado (160 g) + ensalada grande + palta (60 g)','Carne (160 g) + verduras al horno — 2 cdas de arroz opcional (60 g cocido)']},
-      {name:'Merienda', sub:'', opts:['Yogur (200 g) + 1 fruta chica (100 g)','Queso port salut (50 g) + frutos secos (20 g)']},
-      {name:'Cena', sub:'Liviana — hidrato mínimo', opts:['Proteína (150–180 g) + verduras + aceite de oliva o palta (50 g)']}
+    boxeo:{label:'Boxeo', kcal:'~2650 kcal · 6 porciones de hidrato', intensity:'Intenso', meals:[
+      {name:'Desayuno', sub:'1,5 porciones de hidrato', opts:['2 rebanadas de pan + 3 huevos + café','Avena (50 g) + yogur griego + 1 fruta']},
+      {name:'Almuerzo', sub:'Sin hidratos · ½ verduras + ½ proteína', opts:['Pollo, carne magra o pescado (200-250 g cocido) + ensalada grande + aceite de oliva','Carne al horno + verduras salteadas + palta (¼)','Milanesa al horno + verduras + ensalada']},
+      {name:'Merienda / Pre-entreno', sub:'2 porciones de hidrato', opts:['Yogur griego + banana + 2 rebanadas de pan con mermelada','Tostadas + miel + café + 1 fruta']},
+      {name:'Cena / Post-entreno', sub:'2,5 porciones de hidrato · sin carne ni pescado', opts:['3 huevos o tortilla de verduras + arroz o papa + verduras','Ricota o queso + pasta (Ricordo) + verduras salteadas','Tofu o legumbres + arroz + verduras al horno']},
+      {name:'Antes de dormir', sub:'1 scoop de proteína', opts:['1 scoop de proteína con leche o agua']}
     ]}
   },
   rules:[
-    'El cuadrante de hidratos "viaja" con el entreno: se llena en la comida más cercana, se achica en las alejadas.',
-    'Verduras libres, sin límite, en todas las comidas.',
-    'Grasa de calidad: una porción por comida, no acumular en varias.',
-    'Proteína: 185 g repartidos en todas las comidas, no solo almuerzo/cena.'
+    'Proteína fija 185 g y grasa fija ~85-90 g todos los días: solo se mueven los hidratos.',
+    '1 porción de hidrato = 1 taza cocida de arroz o pasta, 2 tortillas integrales o 2 rebanadas de pan. Una fruta = ½ porción.',
+    'Cena sin carne ni pescado para dormir más liviano; cenar 1,5-2 h antes de acostarse.',
+    'Pesar la pasta cruda: 100 g secos = ~75 g de hidratos.',
+    '6 am: creatina. Pasos: 10.000 por día.',
+    'Pesarse 1 vez por semana, en ayunas. Si en 2 semanas no baja, sacar ½ porción en los días de descanso.'
   ]
 };
 
 const Nutricion = {
-  _day: 'lunes',
+  _day: 'descanso',
   _dayFromToday(){
-    const map = {1:'lunes',2:'martes',3:'miercoles',4:'jueves',5:'viernes',6:'finde',0:'finde'};
-    return map[new Date().getDay()] || 'lunes';
+    // Gym lun/mié/jue/vie · fútbol domingo · martes y sábado solo caminata. Boxeo se elige a mano.
+    const map = {1:'gym',2:'descanso',3:'gym',4:'gym',5:'gym',6:'descanso',0:'futbol'};
+    return map[new Date().getDay()] || 'descanso';
   },
   setDay(d){
     this._day = d;
@@ -3110,7 +3183,7 @@ const Nutricion = {
   },
   render(){
     const today = this._dayFromToday();
-    if(this._day === 'lunes') this.setDay(today);
+    if(this._day === 'descanso') this.setDay(today);
     else this.renderDay();
   }
 };
