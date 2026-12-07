@@ -15,6 +15,8 @@ import { useSmoothScroll } from './motion/useMotion';
 
 const Checkout = lazy(() => import('./pages/Checkout').then((m) => ({ default: m.Checkout })));
 const Confirmation = lazy(() => import('./pages/Confirmation').then((m) => ({ default: m.Confirmation })));
+// Propuesta de rediseño: solo para verla, no se enlaza desde la tienda.
+const Propuesta = lazy(() => import('./pages/Propuesta').then((m) => ({ default: m.Propuesta })));
 const AdminRoot = lazy(() => import('./admin/AdminRoot').then((m) => ({ default: m.AdminRoot })));
 
 function ScrollToTop() {
@@ -67,6 +69,7 @@ export function App() {
               <Route path="/cajas/:slug" element={<ProductPage />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/pedido/:number" element={<Confirmation />} />
+              <Route path="/propuesta" element={<Propuesta />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
