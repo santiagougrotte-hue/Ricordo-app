@@ -1,4 +1,4 @@
-const CACHE = 'apexfc-v14';
+const CACHE = 'apexfc-v15';
 const ASSETS = [
   './',
   './index.html',
