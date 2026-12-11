@@ -363,6 +363,8 @@ svg.chart{width:100%; height:150px; overflow:visible;}
 .series-goal{font-size:11px; color:var(--accent); background:rgba(0,200,83,.07); border:1px solid rgba(0,200,83,.2); border-radius:7px; padding:5px 9px; margin-bottom:6px; line-height:1.4;}
 .session-log-table td.prev-cell{font-family:var(--font-mono); font-size:11px; color:var(--text-muted); white-space:nowrap; padding:3px 4px; width:58px;}
 .session-log-table input{min-width:40px;}
+.session-log-table td.goal-cell{font-family:var(--font-mono); font-size:11px; color:var(--accent); font-weight:600; white-space:nowrap; padding:3px 4px; width:62px;}
+.session-log-table td.goal-cell.up{color:#ffb300;}
 .session-log-table td.prev-cell small{color:var(--text-faint); font-size:10px;}
 .block-rest-note{font-size:11.5px; color:var(--text-muted); background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:7px 10px; margin-bottom:10px; line-height:1.45;}
 .block-rest-note b{color:var(--text);}
@@ -866,9 +868,23 @@ const State = {
     if(!this.data.setsOverride) this.data.setsOverride = {};
     if(!this.data.restOverride) this.data.restOverride = {};
     if(!this.data.supRoundsOverride) this.data.supRoundsOverride = {};
+    this.autoRollSessions();
     return this.data;
   },
   save(){ localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); },
+  // Si la sesión actual de un día ya tiene series cargadas de una fecha anterior,
+  // pasa sola a la sesión siguiente: así los pesos y reps de la semana pasada
+  // quedan como "Anterior" y no se pisan al cargar los nuevos.
+  autoRollSessions(){
+    const d = this.data, today = new Date().toISOString().slice(0,10);
+    let changed = false;
+    for(let day=0; day<4; day++){
+      const num = (d.sessionNums||{})[day] || 1;
+      const date = (d.sessionDates||{})[`d${day}-s${num}`];
+      if(date && date < today){ d.sessionNums[day] = num + 1; changed = true; }
+    }
+    if(changed) this.save();
+  },
   defaults(){
     return {
       profile:{ name:'Santi', pos:'Delantero', age:21, height:'', targetWeight:'', injuries:'',
@@ -1351,6 +1367,12 @@ const EX = {
   reverse_nordic:{name:'Reverse Nordic', cat:'Hipertrofia', muscles:'Recto femoral, cuádriceps', goal:'Cuádriceps en posición estirada con cadera extendida',
     desc:'De rodillas, cuerpo recto de rodillas a cabeza. Inclinarse hacia atrás lento manteniendo la cadera extendida y volver con el cuádriceps.',
     errors:['Quebrar la cadera (sentarse hacia atrás)','Bajar más de lo que podés controlar'], progreg:'Regresión: recorrido corto o con banda de asistencia. Progresión: más rango o disco al pecho.', video:'reverse nordic curl quad'},
+  fondos_lastre:{name:'Fondos con peso (cinturón o cadena)', cat:'Hipertrofia', muscles:'Pectoral inferior, tríceps, deltoides anterior', goal:'Empuje explosivo y fuerza de pecho/tríceps con carga',
+    desc:'Cinturón con lastre o cadena. Bajar controlado hasta que los hombros queden a la altura de los codos y subir rápido, con la intención de empujar lo más fuerte posible.',
+    errors:['Rebotar abajo','Balancear las piernas','Bajar más de lo que el hombro tolera'], progreg:'Cuando llegues al tope de repeticiones en todas las series, sumá 2,5 kg al cinturón. Si no tenés cinturón, hacelos libres.', video:'weighted dips chains explosive'},
+  remo_t_bar:{name:'Remo en T (T-bar row)', cat:'Fuerza', muscles:'Dorsal, romboides, trapecio medio, bíceps', goal:'Fuerza de tracción horizontal con mucha carga',
+    desc:'Torso inclinado con la espalda neutra, barra entre las piernas con agarre neutro (triángulo). Traccionar hacia el abdomen llevando los codos atrás, sin impulso.',
+    errors:['Usar impulso lumbar','Redondear la espalda','Recorrido corto'], progreg:'Progresión: más carga con la misma técnica. Si la lumbar está cansada, hacelo con apoyo de pecho.', video:'t bar row technique'},
   fondos:{name:'Fondos en paralelas', cat:'Hipertrofia', muscles:'Pectoral inferior, tríceps, deltoides anterior', goal:'Segundo empuje de pecho con patrón distinto al banco',
     desc:'Torso levemente inclinado adelante. Bajar hasta que los hombros queden a la altura de los codos y empujar.',
     errors:['Bajar demasiado con dolor de hombro','Balancear las piernas'], progreg:'Regresión: con asistencia. Progresión: cinturón con lastre.', video:'chest dips forward lean'},
@@ -1486,7 +1508,7 @@ const FUNC_CAT = {
   test_505:'VELOCIDAD', deceleration_drill:'VELOCIDAD', reactive_sprint:'VELOCIDAD',
   // Fuerza
   back_squat:'FUERZA', rdl:'FUERZA', bench_press:'FUERZA', pull_up:'FUERZA',
-  barbell_row:'FUERZA', bulgarian_split_squat:'FUERZA', front_squat:'FUERZA',
+  barbell_row:'FUERZA', remo_t_bar:'FUERZA', bulgarian_split_squat:'FUERZA', front_squat:'FUERZA',
   single_leg_rdl:'FUERZA', nordic_curl:'FUERZA', step_up:'FUERZA',
   // Hipertrofia
   leg_extension:'HIPERTROFIA', lateral_raise:'HIPERTROFIA', rear_delt_fly:'HIPERTROFIA',
@@ -1538,7 +1560,7 @@ const FUNC_CAT = {
   // Rutina A/B
   press_inclinado_barra:'FUERZA', press_inclinado_mancuernas:'HIPERTROFIA', remo_mancuerna:'HIPERTROFIA',
   press_militar_mancuernas:'HIPERTROFIA', extension_cuadriceps_reclinada:'HIPERTROFIA', reverse_nordic:'HIPERTROFIA',
-  fondos:'HIPERTROFIA', curl_femoral:'HIPERTROFIA', plancha_lateral:'CORE', stir_the_pot:'CORE',
+  fondos:'HIPERTROFIA', fondos_lastre:'HIPERTROFIA', curl_femoral:'HIPERTROFIA', plancha_lateral:'CORE', stir_the_pot:'CORE',
   landmine_rotacional:'CORE', hollow_hold:'CORE', elevaciones_piernas_colgado:'CORE',
   sentadilla_unipodal_cajon_kb:'FUERZA', step_up_alto:'FUERZA', dominadas_pronas:'FUERZA',
   salto_horizontal_rebote:'PLIOMETRÍA', skater_sprint_frenada:'PLIOMETRÍA',
@@ -1665,7 +1687,7 @@ const Program = {
           mk('sentadilla_bulgara_mancuerna',2,'6-8/lado','RPE 8','libre','A1'), mk('saltos_laterales_sprint',2,'4/lado + sprint','—','—','A2') ],
           {roundRest:90, transitionRest:'≤15 s'}),
         blk(6,'SUPERSERIE B — DOMINADAS + FONDOS','fuerza','~6 min','',[
-          mk('dominadas_supinas',2,'6-8','RPE 8','—','B1'), mk('fondos',2,'8-10','RPE 8','—','B2') ],{roundRest:75}),
+          mk('dominadas_supinas',2,'6-8','RPE 8','—','B1'), mk('fondos_lastre',2,'6-8','RPE 8','libre','B2') ],{roundRest:75}),
         blk(7,'TRISERIE C — ISQUIOS + RECTO FEMORAL + HOMBRO','hipertrofia','~6 min','Reverse nordic: recorrido que puedas controlar sin quebrar la cadera.',[
           mk('peso_muerto_rumano_barra',2,'8-10','RPE 8','libre','C1'), mk('reverse_nordic',2,'6-8','—','—','C2'), mk('lateral_raise',2,'12-15','RPE 8','libre','C3') ]),
         blk(8,'CORE COMPLETO','core','~6 min','Anti-flexión lateral · rotación potente · anti-extensión · flexión de cadera.',[
@@ -1680,7 +1702,7 @@ const Program = {
           mk('sentadilla_unipodal_cajon_kb',3,'6/lado','RPE 8','libre','A1'), mk('box_jump',3,'3','—','—','A2'), mk('accel_10',3,'1 × 10 m (3 apoyos)','—','—','A3') ],
           {transitionRest:'≤15 s al salto · 30 s al sprint'}),
         blk(5,'SUPERSERIE B — PECHO + ESPALDA','fuerza','~8 min','Press inclinado 3 series, remo 2.',[
-          mk('press_inclinado_mancuernas',3,'6-8','RPE 8','libre','B1'), mk('barbell_row',2,'8-10','RPE 8','libre','B2') ],
+          mk('press_inclinado_mancuernas',3,'6-8','RPE 8','libre','B1'), mk('remo_t_bar',2,'8-10','RPE 8','libre','B2') ],
           {supNote:'Ronda 3: solo press inclinado.'}),
         blk(6,'SUPERSERIE C — GLÚTEO + DORSAL','hipertrofia','~6 min','',[
           mk('hip_thrust',2,'8-10','RPE 8','libre','C1'), mk('lat_pulldown',2,'10-12','RPE 8','libre','C2') ]),
@@ -1697,7 +1719,7 @@ const Program = {
         mk('step_up_alto',2,'6-8/lado','RPE 8','libre','A1'), mk('golpe_pared_unipodal',2,'5-6/lado','—','—','A2') ],
         {roundRest:90, transitionRest:'≤15 s'}),
       blk(6,'SUPERSERIE B — DOMINADAS + FONDOS','fuerza','~6 min','',[
-        mk('dominadas_pronas',2,'6-8','RPE 8','—','B1'), mk('fondos',2,'8-10','RPE 8','—','B2') ],{roundRest:75}),
+        mk('dominadas_pronas',2,'6-8','RPE 8','—','B1'), mk('fondos_lastre',2,'6-8','RPE 8','libre','B2') ],{roundRest:75}),
       blk(7,'TRISERIE C — ISQUIOS + CUÁDRICEPS + HOMBRO','hipertrofia','~6 min','Sillón con el respaldo reclinado al máximo. Press landmine sentado, sin arquear la espalda.',[
         mk('curl_femoral',2,'10-12','RPE 8','libre','C1'), mk('sillon_cuadriceps_unipodal',2,'8-10/lado','RPE 8','libre','C2'), mk('landmine_press_seated',2,'8-10/lado','RPE 8','libre','C3') ]),
       blk(8,'CORE COMPLETO','core','~6 min','Anti-flexión lateral · anti-rotación · anti-extensión · flexión con carga.',[
@@ -1999,24 +2021,54 @@ const SeriesLog = {
     const curDay = parseInt(m[1]), curNum = parseInt(m[2]), exId = m[3];
     const curDate = this._sessionDate(curDay, curNum) || new Date().toISOString().slice(0,10);
     const log = State.data.sessionLog || {};
-    const cands = [];
-    Object.keys(log).forEach(k=>{
-      const km = k.match(/^d(\d+)-s(\d+)-(.+)$/);
-      if(!km || km[3] !== exId) return;
-      const d = parseInt(km[1]), n = parseInt(km[2]);
-      if(d===curDay && n>=curNum) return;
-      if(!this._hasData(log[k])) return;
-      const date = this._sessionDate(d, n);
-      if(date && date > curDate) return;
-      cands.push({data:log[k], day:d, num:n, date});
-    });
+    const collect = (ids) => {
+      const out = [];
+      Object.keys(log).forEach(k=>{
+        const km = k.match(/^d(\d+)-s(\d+)-(.+)$/);
+        if(!km || ids.indexOf(km[3]) < 0) return;
+        const d = parseInt(km[1]), n = parseInt(km[2]);
+        if(ids[0]===exId && d===curDay && n>=curNum) return;
+        if(!this._hasData(log[k])) return;
+        const date = this._sessionDate(d, n);
+        if(date && date > curDate) return;
+        out.push({data:log[k], day:d, num:n, date, exId:km[3]});
+      });
+      return out;
+    };
+    let cands = collect([exId]);
+    let isRef = false;
+    if(!cands.length && this.ALIASES[exId]){ cands = collect(this.ALIASES[exId]); isRef = cands.length>0; }
     if(!cands.length) return null;
     cands.sort((a,b)=> (b.date||'').localeCompare(a.date||'') || ((b.day===curDay)-(a.day===curDay)) || (b.num-a.num));
     const c = cands[0];
     const fmtD = c.date ? c.date.slice(8,10)+'/'+c.date.slice(5,7) : '';
     c.label = `${Program.dayShort(c.day)} · #${c.num}${fmtD?' · '+fmtD:''}`;
+    if(isRef){ c.ref = true; c.refName = (EX[c.exId]||{}).name || c.exId; }
     return c;
   },
+  // Ejercicios que reemplazan a otros: si no hay historial propio, se muestra el del anterior como referencia
+  ALIASES: {
+    fondos_lastre:['fondos'], remo_t_bar:['barbell_row','remo_mancuerna'],
+    hk_db_press:['press_militar_mancuernas']
+  },
+  _lowReps(repsStr){
+    const m = String(repsStr||'').match(/(\d+)\s*-\s*(\d+)/);
+    if(m) return parseInt(m[1]);
+    const o = String(repsStr||'').match(/(\d+)/);
+    return o ? parseInt(o[1]) : null;
+  },
+  // Meta de hoy para una serie, a partir de lo que hiciste la vez anterior (doble progresión)
+  _targetFor(p, top, low, hasLoad){
+    if(!p || !p.reps) return null;
+    const reps = parseFloat(p.reps), peso = parseFloat(p.peso);
+    if(isNaN(reps) || !top) return null;
+    if(hasLoad && !isNaN(peso) && peso > 0){
+      if(reps >= top) return {peso: peso + 2.5, reps: low || top, up:true};
+      return {peso: peso, reps: Math.min(reps + 1, top), up:false};
+    }
+    return {peso: null, reps: Math.min(reps + 1, top), up:false};
+  },
+  _fmtKg(n){ return String(Math.round(n*100)/100).replace('.',','); },
   _topReps(repsStr){
     const r = String(repsStr||'');
     const rng = r.match(/(\d+)\s*-\s*(\d+)/);
@@ -2047,7 +2099,24 @@ const SeriesLog = {
       else t = `${p.peso?p.peso+'×':''}${p.reps||'—'}${isTimed&&p.reps?'s':''}${showRIR&&p.rir!==undefined&&p.rir!==''?' <small>@'+p.rir+'</small>':''}`;
       return `<td class="prev-cell">${t}</td>`;
     };
-    const prevTh = prev ? '<th>Anterior</th>' : '';
+    const useTarget = !!prev && !prev.ref && !isVel && !isPlyo && !isPower;
+    const topR = this._topReps(it.reps), lowR = this._lowReps(it.reps);
+    const lastPrev = pl.slice().reverse().find(p=>p && p.reps);
+    const tg = i => {
+      if(!useTarget) return null;
+      const p = (pl[i] && pl[i].reps) ? pl[i] : lastPrev;
+      const t = this._targetFor(p, topR, lowR, hasLoad);
+      if(t && isTimed && !t.up) t.reps = Math.min(parseFloat(p.reps) + 5, topR);
+      return t;
+    };
+    const goalCell = i => {
+      const t = tg(i);
+      if(!t) return '<td class="goal-cell">—</td>';
+      const w = t.peso ? this._fmtKg(t.peso) + '×' : '';
+      return `<td class="goal-cell${t.up?' up':''}">${t.up?'↑':''}${w}${t.reps}${isTimed?'s':''}</td>`;
+    };
+    const prevTh = prev ? '<th>Anterior</th>' + (useTarget ? '<th>Meta</th>' : '') : '';
+    const prevCells = i => prev ? prevCell(i) + (useTarget ? goalCell(i) : '') : '';
 
     // Meta de hoy (cómo superar a la sesión anterior)
     let prefillHint = '';
@@ -2055,18 +2124,22 @@ const SeriesLog = {
       let goal = '';
       const top = this._topReps(it.reps);
       const done = pl.slice(0, numSets).filter(p=>p && p.reps);
-      if(isPower){
+      if(prev.ref){
+        goal = `🆕 Ejercicio nuevo en tu rutina: arrancá más liviano que con ${prev.refName} y anotá tus series; desde la próxima vez te marco la meta.`;
+      } else if(isPower){
         goal = '⚡ Potencia: mismo peso o +2,5 kg solo si todas las reps salieron rápidas y limpias.';
       } else if(isPlyo || isVel){
         goal = '⚡ Buscá superar la calidad/tiempo anterior, siempre fresco.';
       } else if(done.length && top){
         const allTop = done.length >= Math.min(numSets, pl.length) && done.every(p=>parseFloat(p.reps) >= top);
-        if(allTop) goal = hasLoad ? `🔼 Llegaste al tope (${top}${isTimed?'s':''}) en todas las series: subí el peso (+2,5 kg o el salto mínimo) y volvé al piso del rango.`
+        const t0 = tg(0);
+        if(allTop) goal = hasLoad ? `🔼 Llegaste al tope (${top}${isTimed?'s':''}) en todas las series: hoy subí el peso${t0&&t0.peso?' a '+this._fmtKg(t0.peso)+' kg':' (+2,5 kg o el salto mínimo)'} y volvé a ${lowR||top} reps.`
                                   : `🔼 Llegaste al tope (${top}${isTimed?'s':''}): sumá dificultad (lastre, más lento o más rango).`;
+        else if(hasLoad && done.some(p=>parseFloat(p.reps) >= top)) goal = `🔼 Las series que llegaron al tope (${top}) suben de peso; en las demás, mismo peso y 1 rep más. Mirá la columna Meta.`;
         else goal = hasLoad ? `➕ Mismo peso: sumá 1 rep en las series que puedas hasta llegar a ${top}${isTimed?'s':''}.`
                             : `➕ Sumá 1 rep (o segundos) respecto a la anterior, hasta ${top}${isTimed?'s':''}.`;
       }
-      prefillHint = `<div class="series-prefill">📋 Anterior: <span>${prev.label}</span></div>${goal?`<div class="series-goal">${goal}</div>`:''}`;
+      prefillHint = `<div class="series-prefill">📋 ${prev.ref?'Referencia ('+prev.refName+')':'Anterior'}: <span>${prev.label}</span></div>${goal?`<div class="series-goal">${goal}</div>`:''}`;
     }
 
     let headers, rows;
@@ -2104,9 +2177,9 @@ const SeriesLog = {
         const e = log[i] || {}, p = pl[i] || {};
         return `<tr>
           <td style="font-family:var(--font-mono); color:var(--text-faint); font-size:12px;">${i+1}</td>
-          ${prev?prevCell(i):''}
-          ${hasLoad ? `<td><input type="number" inputmode="decimal" placeholder="${ph(p.peso,'kg')}" value="${e.peso||''}" onchange="SeriesLog.save('${key}',${i},'peso',this.value)"></td>` : ''}
-          <td><input type="number" inputmode="numeric" placeholder="${ph(p.reps,isTimed?'seg':'reps')}" value="${e.reps||''}" onchange="SeriesLog.save('${key}',${i},'reps',this.value)"></td>
+          ${prevCells(i)}
+          ${hasLoad ? `<td><input type="number" inputmode="decimal" placeholder="${ph((tg(i)||{}).peso!=null?this._fmtKg(tg(i).peso).replace(',','.'):p.peso,'kg')}" value="${e.peso||''}" onchange="SeriesLog.save('${key}',${i},'peso',this.value)"></td>` : ''}
+          <td><input type="number" inputmode="numeric" placeholder="${ph((tg(i)||{}).reps!=null?tg(i).reps:p.reps,isTimed?'seg':'reps')}" value="${e.reps||''}" onchange="SeriesLog.save('${key}',${i},'reps',this.value)"></td>
           ${showRIR ? `<td><input type="number" inputmode="numeric" placeholder="${ph(p.rir,'0-5')}" value="${e.rir||''}" onchange="SeriesLog.save('${key}',${i},'rir',this.value)" min="0" max="5"></td>` : ''}
         </tr>`;
       }).join('');
