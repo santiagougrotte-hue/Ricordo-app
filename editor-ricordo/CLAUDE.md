@@ -21,4 +21,14 @@ los scripts hacen lo técnico, Claude decide qué toma va, dónde cortar y qué 
 `python scripts/mirar.py hoja|lupa|cortes|celular|onda VIDEO` (ver `--help`).
 
 ## Estado
-- Parte 0 (equipo, carpetas, `mirar.py`): en curso. Las siguientes partes esperan el OK de Santi.
+- Parte 0: hecha en la nube; falta revisar el equipo e instalar en la PC de Santi.
+- Parte A (cortes, encuadre, exportación): scripts y skills listos. Falta probarla con un video real hablando a cámara y con Whisper.
+- Las siguientes partes esperan el OK de Santi.
+
+## Flujo (Parte A)
+1. `python scripts/preparar.py crudos/AAAA-MM-DD`
+2. `python scripts/transcribir.py trabajo/<v>/prep.mkv --modelo medium`
+3. `python scripts/encuadre.py trabajo/<v>/prep.mkv` + skill `mirar-video`
+4. Skills `elegir-tomas` y `cortar-organico` → `trabajo/<v>/edicion.json`; mostrar el plan a Santi
+5. `python scripts/armar.py trabajo/<v>/edicion.json`
+6. Skill `control-final` (subagente `control-final`, hasta 3 vueltas) y recién ahí avisar
