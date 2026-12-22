@@ -51,3 +51,10 @@ test("el link lleva el mensaje codificado con el nombre de pila", () => {
   assert.ok(url.startsWith("https://wa.me/5491144445555?text="));
   assert.ok(decodeURIComponent(url).includes("¡Hola Laura!"));
 });
+
+test("el mensaje cambia para dormidos y mayoristas, y corrige la minúscula del nombre", () => {
+  const c = cli("A", { nombre: "laura ejemplo" });
+  assert.ok(mensajeRecompra(c).startsWith("¡Hola Laura!"));
+  assert.notEqual(mensajeRecompra(c, true), mensajeRecompra(c));
+  assert.ok(mensajeRecompra(cli("M", { canal: "Mayorista" }), true).includes("lista de precios"));
+});

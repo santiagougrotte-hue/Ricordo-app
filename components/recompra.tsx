@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { MessageCircle } from "lucide-react";
+import { Copy, MessageCircle, Pencil } from "lucide-react";
 import { useStoreV2 } from "@/lib/store-v2";
 import { useToast } from "@/lib/toast";
 import { fFechaCorta } from "@/lib/calc";
-import { Badge, Button, EmptyState, Input } from "@/components/ui";
+import { Badge, Button, EmptyState, Input, Textarea } from "@/components/ui";
 import { Bloque } from "@/components/tablero";
 import { avisosRecompra, linkWhatsapp, mensajeRecompra, telefonoWhatsapp } from "@/lib/recompra";
 import type { AvisoRecompra } from "@/lib/recompra";
@@ -18,6 +18,17 @@ function FilaAviso({ aviso }: { aviso: AvisoRecompra }) {
   const { toast } = useToast();
   const [telefono, setTelefono] = useState("");
   const { cliente, whatsapp } = aviso;
+  const [mensaje, setMensaje] = useState(() => mensajeRecompra(cliente, aviso.dormido));
+  const [editando, setEditando] = useState(false);
+
+  async function copiarMensaje() {
+    try {
+      await navigator.clipboard.writeText(mensaje);
+      toast("Mensaje copiado");
+    } catch {
+      toast("No se pudo copiar: mantené apretado el texto para seleccionarlo", "error");
+    }
+  }
 
   function actualizar(cambios: Partial<Cliente>) {
     setData((d) => ({ ...d, clientes: d.clientes.map((c) => (c.id === cliente.id ? { ...c, ...cambios } : c)) }));
@@ -46,7 +57,7 @@ function FilaAviso({ aviso }: { aviso: AvisoRecompra }) {
       {whatsapp ? (
         <div className="flex flex-wrap gap-2">
           <a
-            href={linkWhatsapp(whatsapp, mensajeRecompra(cliente))}
+            href={linkWhatsapp(whatsapp, mensaje)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-green/20 bg-green-dim px-3.5 py-2 text-[12.5px] font-medium text-green transition-colors hover:bg-green/20"
@@ -78,6 +89,21 @@ function FilaAviso({ aviso }: { aviso: AvisoRecompra }) {
           </Button>
         </form>
       )}
+      <div className="w-full rounded-md bg-surface2 p-3">
+        {editando ? (
+          <Textarea aria-label={`Mensaje para ${cliente.nombre}`} rows={4} value={mensaje} onChange={(e) => setMensaje(e.target.value)} />
+        ) : (
+          <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-text2">{mensaje}</p>
+        )}
+        <div className="mt-2 flex gap-2">
+          <Button size="sm" variant="ghost" onClick={() => setEditando((v) => !v)}>
+            <Pencil className="h-3.5 w-3.5" /> {editando ? "Listo" : "Cambiar"}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={copiarMensaje}>
+            <Copy className="h-3.5 w-3.5" /> Copiar
+          </Button>
+        </div>
+      </div>
     </li>
   );
 }

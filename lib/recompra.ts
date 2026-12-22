@@ -74,10 +74,17 @@ export function avisosRecompra(data: RicordoDataV2, hoy: string): AvisoRecompra[
   return avisos.sort((a, b) => a.dias - b.dias);
 }
 
-export function mensajeRecompra(cliente: Cliente): string {
+/** Mensaje sugerido: recordatorio corto para quien recién cumplió el plazo, y uno de reencuentro
+ * para los dormidos. Sin promesas ni descuentos: eso lo agrega el dueño si quiere. */
+export function mensajeRecompra(cliente: Cliente, dormido = false): string {
   if (cliente.canal === "Mayorista")
-    return "¡Hola! Soy Santi, de Ricordo. ¿Cómo están? Estoy organizando la producción de esta semana, ¿quieren que les reserve cajas?";
-  const nombre = cliente.nombre.trim().split(/\s+/)[0];
+    return dormido
+      ? "¡Hola! Soy Santi, de Ricordo. ¿Cómo están? Hace un tiempo que no les llevo pastas y quería saber si les interesa volver a pedir. ¿Les paso la lista de precios actualizada?"
+      : "¡Hola! Soy Santi, de Ricordo. ¿Cómo están? Estoy organizando la producción de esta semana, ¿quieren que les reserve cajas?";
+  const pila = cliente.nombre.trim().split(/\s+/)[0];
+  const nombre = pila.charAt(0).toUpperCase() + pila.slice(1);
+  if (dormido)
+    return `¡Hola ${nombre}! Soy Santi, de Ricordo. ¿Cómo estás? Hace un tiempo que no te llevo pastas y me acordé de vos. ¿Querés que te pase lo que tengo esta semana?`;
   return `¡Hola ${nombre}! Soy Santi, de Ricordo. ¿Cómo estás? Estoy organizando los pedidos de esta semana, ¿querés que te reserve algo?`;
 }
 
