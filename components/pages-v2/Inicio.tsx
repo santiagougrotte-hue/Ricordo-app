@@ -8,6 +8,7 @@ import { useToast } from "@/lib/toast";
 import { uid } from "@/lib/id";
 import { usePeriod, MESES } from "@/lib/period";
 import { TableWrap, Td, EmptyState, Badge, Alert, Field, FormGrid, Input, Button } from "@/components/ui";
+import { ParaEscribirles } from "@/components/recompra";
 import { calcularFondoReposicion } from "@/lib/fondo-reposicion";
 import { Modal } from "@/components/Modal";
 import { Bloque, SeguimientoMes, CompraJueves, PlataPanel, MargenesPanel, Simulador } from "@/components/tablero";
@@ -240,6 +241,8 @@ export function Inicio() {
           </div>
         </Alert>
       )}
+
+      <ParaEscribirles onVerTodos={() => router.go("ventas", "recompra")} />
 
       <SeguimientoMes eq={equilibrio} ritmo={ritmo} semanas={semanas} resultadoNeto={resultadoNeto} nombreMes={MESES[mes - 1]} />
 

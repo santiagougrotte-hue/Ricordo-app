@@ -30,6 +30,7 @@ import { Modal } from "@/components/Modal";
 import { ORIGEN_CONSUMO_VENTA } from "@/lib/rellenos";
 import { aplicarEfectosPedido } from "@/lib/pedido-efectos";
 import { AnaliticaVentasTab } from "./AnaliticaVentas";
+import { RecompraTab } from "@/components/recompra";
 import {
   fARS,
   fNum,
@@ -952,6 +953,7 @@ function clienteVacio(): Omit<Cliente, "id"> {
     longitud: undefined,
     direccion_validada: false,
     observaciones_entrega: "",
+    no_avisar: false,
   };
 }
 
@@ -1010,6 +1012,7 @@ function ClientesTab() {
       longitud: c.longitud,
       direccion_validada: c.direccion_validada ?? false,
       observaciones_entrega: c.observaciones_entrega ?? "",
+      no_avisar: c.no_avisar ?? false,
     });
     setModalOpen(true);
   }
@@ -1108,7 +1111,18 @@ function ClientesTab() {
             </Select>
           </Field>
           <Field label="Teléfono">
-            <Input value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
+            <Input
+              type="tel"
+              placeholder="Ej: 11 4444 5555"
+              value={form.telefono}
+              onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+            />
+          </Field>
+          <Field label="Avisarme si deja de comprar">
+            <Select value={form.no_avisar ? "no" : "si"} onChange={(e) => setForm({ ...form, no_avisar: e.target.value === "no" })}>
+              <option value="si">Sí</option>
+              <option value="no">No</option>
+            </Select>
           </Field>
           <Field label="Dirección (texto libre)" full>
             <Input value={form.direccion} onChange={(e) => setForm({ ...form, direccion: e.target.value })} />
@@ -1310,6 +1324,7 @@ export function Ventas() {
         options={[
           { value: "pedidos", label: "Pedidos" },
           { value: "clientes", label: "Clientes" },
+          { value: "recompra", label: "Para escribirles" },
           { value: "precios", label: "Lista de precios" },
           { value: "entregas", label: "Entregas" },
           { value: "analitica", label: "Analítica de ventas" },
@@ -1317,6 +1332,7 @@ export function Ventas() {
       />
       {tab === "pedidos" && <PedidosTab />}
       {tab === "clientes" && <ClientesTab />}
+      {tab === "recompra" && <RecompraTab />}
       {tab === "precios" && <ListaPreciosTab />}
       {tab === "entregas" && <EntregasTab />}
       {tab === "analitica" && <AnaliticaVentasTab />}
