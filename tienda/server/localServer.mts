@@ -7,6 +7,7 @@ import { query } from './db';
 import { getCatalog } from './catalog';
 import { handleCreateOrder } from './createOrder';
 import { handleAdmin } from './admin';
+import { handleSellos } from './sellos';
 import { handleQuoteShipping } from './quote';
 import { searchAddress } from './address';
 import { memoryMedia } from './media';
@@ -37,6 +38,8 @@ createServer(async (nreq, nres) => {
     } else if (url.pathname === '/api/quote-shipping') {
       const r = await handleQuoteShipping(await req.json().catch(() => null), { ORS_API_KEY: process.env.ORS_API_KEY }, { query, fetch, ip: '127.0.0.1' });
       res = Response.json(r.body, { status: r.status });
+    } else if (url.pathname === '/api/sellos') {
+      res = await handleSellos(await req.json().catch(() => null), { query, ip: '127.0.0.1', secret: process.env.SESSION_SECRET ?? 'x' });
     } else if (url.pathname.startsWith('/api/admin/')) {
       res = await handleAdmin(req, url.pathname.replace(/^\/api\/admin\/?/, ''), process.env, { query, media: async () => media, ip: '127.0.0.1', secure: false });
     } else if (url.pathname === '/.netlify/images') {

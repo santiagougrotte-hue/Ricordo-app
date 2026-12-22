@@ -9,6 +9,7 @@ import { loadPedidoDesdeWeb } from './gestion';
 import { arWhatsapp } from '../src/lib/whatsapp';
 import { loadBands, mapShippingConfig } from './distance';
 import { sendWhatsapp } from './createOrder';
+import { handleSellosAdmin } from './sellos';
 import { sendPush, validSubscription, vapidKeys } from './push';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -110,6 +111,9 @@ export async function handleAdmin(req: Request, path: string, env: AdminEnv, dep
   const url = new URL(req.url);
   const seg = path.split('/');
   const body = async () => (await req.json().catch(() => ({}))) as Row;
+
+  // ── Cartoncito de sellos ──
+  if (seg[0] === 'sellos') return handleSellosAdmin(req, seg.slice(1), q);
 
   // ── Pedidos ──
   if (path === 'orders' && method === 'GET') {

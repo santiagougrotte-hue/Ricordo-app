@@ -1,0 +1,244 @@
+// Cartoncito de sellos: escaneo del cliente (/api/sellos) y panel (/api/admin/sellos/*).
+import { randomBytes } from 'node:crypto';
+import type { Query } from './db';
+import { allow, ipHash, json } from './http';
+import { validSubscription, vapidKeys, sendPushTo } from './push';
+import { cardMessage, earned, filledSlots, giftLabel, REMIND_DAYS, REMIND_UNTIL_DAYS, rebuyText, type CardView, type GiftKind, type StampSettings } from '../src/lib/sellos';
+import { arWhatsapp } from '../src/lib/whatsapp';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Row = Record<string, any>;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const bad = (message: string, status = 400) => json({ error: message }, status);
+const secret = (bytes: number) => randomBytes(bytes).toString('base64url');
+/** Código corto para recomendar: sin caracteres que se confundan (0/O, 1/I). */
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const refCode = () => [...randomBytes(6)].map((b) => ALPHA[b % ALPHA.length]).join('');
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
+
+export async function stampSettings(q: Query): Promise<StampSettings> {
+  const [s] = await q<Row>(`select * from stamp_settings limit 1`);
+  return { minOrder: s.min_order, giftHalf: s.gift_half, giftFull: s.gift_full, giftFriends: s.gift_friends, giftNewcomer: s.gift_newcomer };
+}
+
+const CARDS_SQL = `
+  select c.*, r.name as referrer_name,
+    (select count(*)::int from stamp_tickets t where t.card_id = c.id) as stamps,
+    exists (select 1 from stamp_push p where p.card_id = c.id) as push,
+    (select max(t.order_date)::text from stamp_tickets t where t.card_id = c.id) as last_order,
+    (select count(*)::int from stamp_cards f where f.referred_by = c.id and exists (select 1 from stamp_tickets t where t.card_id = f.id)) as friends,
+    coalesce((select json_agg(json_build_object('kind', g.kind, 'n', g.n)) from stamp_gifts g where g.card_id = c.id), '[]') as delivered
+  from stamp_cards c left join stamp_cards r on r.id = c.referred_by`;
+
+function pendingGifts(c: Row, s: StampSettings) {
+  const done = new Set((c.delivered as { kind: string; n: number }[]).map((g) => `${g.kind}${g.n}`));
+  return earned(c.stamps, c.friends).filter((g) => !done.has(`${g.kind}${g.n}`)).map((g) => ({ ...g, label: giftLabel(g.kind, s) }));
+}
+
+async function cardView(q: Query, id: string): Promise<CardView> {
+  const s = await stampSettings(q);
+  const [c] = await q<Row>(`${CARDS_SQL} where c.id = $1`, [id]);
+  return {
+    firstName: String(c.name).split(' ')[0], refCode: c.ref_code, stamps: c.stamps, filled: filledSlots(c.stamps),
+    message: cardMessage(c.stamps, s), gifts: pendingGifts(c, s), friends: c.friends, settings: s,
+  };
+}
+
+/** Pega el sello una sola vez: si dos celulares escanean a la vez, gana el primero. */
+async function claim(q: Query, where: 'code' | 'id', value: string, cardId: string, by: 'cliente' | 'panel'): Promise<boolean> {
+  const r = await q(`update stamp_tickets set card_id = $2, claimed_at = now(), claimed_by = $3 where ${where} = $1 and claimed_at is null returning id`, [value, cardId, by]);
+  return r.length === 1;
+}
+
+/** Tarjeta de un celular: si ya existe se usa esa, así cambiar de teléfono no pierde los sellos. */
+async function cardForPhone(q: Query, name: string, phone: string, ref?: string): Promise<{ id: string; token: string }> {
+  const digits = arWhatsapp(phone)!;
+  const insert = `
+    insert into stamp_cards (token, ref_code, name, phone, referred_by)
+    values ($1, $2, $3, normalize_ar_phone($4), (select id from stamp_cards where ref_code = $5))
+    on conflict (phone) do nothing returning id, token`;
+  const [n] = await q<{ id: string; token: string }>(insert, [secret(24), refCode(), name, digits, ref || null]);
+  if (n) return n;
+  const [c] = await q<{ id: string; token: string }>(`select id, token from stamp_cards where phone = normalize_ar_phone($1)`, [digits]);
+  return c;
+}
+
+const checkPerson = (b: Row): { name: string; phone: string } | string => {
+  const name = text(b.name, 60);
+  const phone = text(b.phone, 30);
+  if (name.length < 2) return 'Poné tu nombre.';
+  if (!arWhatsapp(phone)) return 'Revisá el celular: va con código de área, por ejemplo 11 4444 5555.';
+  return { name, phone };
+};
+
+/** POST /api/sellos: { action: 'open' | 'register' | 'card', … } */
+export async function handleSellos(raw: unknown, deps: { query: Query; ip?: string; secret: string }): Promise<Response> {
+  const q = deps.query;
+  const b = (raw && typeof raw === 'object' ? raw : {}) as Row;
+  const code = text(b.code, 60), token = text(b.token, 80);
+  const register = b.action === 'register';
+  if (!(await allow(q, register ? 'sellos-alta' : 'sellos', ipHash(deps.ip, deps.secret), register ? 15 : 80, 15))) return bad('Demasiados intentos. Probá de nuevo en unos minutos.', 429);
+
+  const [mine] = token ? await q<{ id: string }>(`select id from stamp_cards where token = $1`, [token]) : [];
+  if (b.action === 'card') return mine ? json({ card: await cardView(q, mine.id) }) : bad('No encontramos esa tarjeta.', 404);
+
+  if (b.action === 'push-key') return json({ publicKey: (await vapidKeys(q)).publicKey });
+  if (b.action === 'push-on' || b.action === 'push-off') {
+    if (!mine) return bad('No encontramos esa tarjeta.', 404);
+    const sub = validSubscription(b.subscription);
+    if (!sub) return bad('Suscripción inválida');
+    if (b.action === 'push-off') await q(`delete from stamp_push where endpoint = $1 and card_id = $2`, [sub.endpoint, mine.id]);
+    else await q(`insert into stamp_push (endpoint, card_id, p256dh, auth) values ($1, $2, $3, $4)
+                  on conflict (endpoint) do update set card_id = excluded.card_id, p256dh = excluded.p256dh, auth = excluded.auth`, [sub.endpoint, mine.id, sub.keys.p256dh, sub.keys.auth]);
+    return json({ ok: true });
+  }
+
+  if (b.action !== 'open' && !register) return bad('Solicitud inválida');
+  const [t] = await q<Row>(`select * from stamp_tickets where code = $1`, [code]);
+  if (!t) return json({ state: 'invalid' });
+
+  if (b.action === 'open') {
+    if (t.claimed_at) {
+      const own = mine && mine.id === t.card_id;
+      return json({ state: own ? 'yours' : 'used', card: mine ? await cardView(q, mine.id) : null });
+    }
+    if (!mine) return json({ state: 'new', firstName: String(t.customer_name).split(' ')[0], settings: await stampSettings(q) });
+    const ok = await claim(q, 'code', code, mine.id, 'cliente');
+    return json({ state: ok ? 'stamped' : 'used', card: await cardView(q, mine.id) });
+  }
+
+  if (t.claimed_at) return json({ state: 'used', card: null });
+  const p = checkPerson(b);
+  if (typeof p === 'string') return bad(p);
+  const card = await cardForPhone(q, p.name, p.phone, text(b.ref, 12).toUpperCase());
+  if (!(await claim(q, 'code', code, card.id, 'cliente'))) return json({ state: 'used', card: null });
+  return json({ state: 'stamped', token: card.token, card: await cardView(q, card.id) });
+}
+
+/**
+ * Todos los días: a quien activó los avisos y hace 3 semanas que no compra, una notificación con su
+ * regalo pendiente. Como mucho una cada 3 semanas, y se corta a las 9.
+ */
+export async function runStampReminders(deps: { query: Query; fetch: typeof fetch; siteUrl?: string }): Promise<{ customers: number; sent: number }> {
+  const q = deps.query;
+  const s = await stampSettings(q);
+  const due = await q<Row>(`
+    select * from (${CARDS_SQL}) x
+    where exists (select 1 from stamp_push p where p.card_id = x.id)
+      and (now() at time zone 'America/Argentina/Buenos_Aires')::date - x.last_order::date between $1 and $2
+      and (x.last_reminded_at is null or x.last_reminded_at < now() - make_interval(days => $1))`, [REMIND_DAYS, REMIND_UNTIL_DAYS]);
+  let sent = 0;
+  for (const c of due) {
+    // Se anota antes de mandar: si algo falla a mitad de camino, nunca recibe dos.
+    await q(`update stamp_cards set last_reminded_at = now() where id = $1`, [c.id]);
+    const subs = await q<{ endpoint: string; p256dh: string; auth: string }>(`select endpoint, p256dh, auth from stamp_push where card_id = $1`, [c.id]);
+    for (const sub of subs) {
+      const r = await sendPushTo(sub, { title: 'Ricordo', body: rebuyText(String(c.name).split(' ')[0], pendingGifts(c, s), c.stamps), url: '/', tag: 'recompra' }, deps);
+      if (r === 'ok') sent++;
+      if (r === 'gone') await q(`delete from stamp_push where endpoint = $1`, [sub.endpoint]);
+    }
+  }
+  return { customers: due.length, sent };
+}
+
+/** Panel. `seg` es la ruta después de "sellos". */
+export async function handleSellosAdmin(req: Request, seg: string[], q: Query): Promise<Response> {
+  const method = req.method;
+  const b = method === 'POST' ? ((await req.json().catch(() => ({}))) as Row) : {};
+
+  if (!seg[0] && method === 'GET') {
+    const s = await stampSettings(q);
+    const tickets = await q<Row>(`
+      select t.id, t.code, t.order_ref, t.customer_name, t.order_date::text as order_date, t.total, t.claimed_at, t.claimed_by, t.card_id, c.name as card_name,
+             (now() at time zone 'America/Argentina/Buenos_Aires')::date - t.order_date as days
+      from stamp_tickets t left join stamp_cards c on c.id = t.card_id order by t.claimed_at is not null, t.order_date desc, t.created_at desc limit 500`);
+    const cards = await q<Row>(`${CARDS_SQL} order by c.name`);
+    return json({
+      settings: s,
+      tickets: tickets.map((t) => ({
+        id: t.id, code: t.code, orderRef: t.order_ref, customerName: t.customer_name, orderDate: t.order_date, total: t.total, days: t.days,
+        claimedAt: t.claimed_at ? new Date(t.claimed_at).toISOString() : null, claimedBy: t.claimed_by, cardId: t.card_id, cardName: t.card_name,
+      })),
+      cards: cards.map((c) => ({
+        id: c.id, token: c.token, refCode: c.ref_code, name: c.name, phone: c.phone, stamps: c.stamps, filled: filledSlots(c.stamps), lastOrder: c.last_order,
+        friends: c.friends, referredBy: c.referred_by, referrerName: c.referrer_name, message: cardMessage(c.stamps, s), gifts: pendingGifts(c, s),
+        push: c.push, remindedAt: c.last_reminded_at ? new Date(c.last_reminded_at).toISOString() : null,
+      })),
+    });
+  }
+
+  if (seg[0] === 'tickets' && !seg[1] && method === 'POST') {
+    const s = await stampSettings(q);
+    const list = Array.isArray(b.orders) ? (b.orders as Row[]).slice(0, 100) : [];
+    if (!list.length) return bad('No llegó ningún pedido.');
+    const tickets: Row[] = [], skipped: Row[] = [];
+    for (const o of list) {
+      const ref = text(o.ref, 60), name = text(o.name, 80), total = Math.round(Number(o.total));
+      if (!ref || !DATE.test(String(o.date)) || Number.isNaN(Date.parse(o.date)) || !(total >= 0 && total < 1e9)) return bad('Hay un pedido con datos inválidos.');
+      if (total < s.minOrder) { skipped.push({ ref, name, total }); continue; }
+      const [t] = await q<Row>(`
+        insert into stamp_tickets (code, order_ref, customer_name, order_date, total) values ($1, $2, $3, $4, $5)
+        on conflict (order_ref) do update set customer_name = excluded.customer_name, order_date = excluded.order_date, total = excluded.total
+        returning code, customer_name, order_date::text as order_date, claimed_at`, [secret(9), ref, name, o.date, total]);
+      tickets.push({ ref, code: t.code, name: t.customer_name, date: t.order_date, claimed: !!t.claimed_at });
+    }
+    return json({ tickets, skipped, minOrder: s.minOrder });
+  }
+
+  if (seg[0] === 'tickets' && UUID.test(seg[1] ?? '')) {
+    if (seg[2] === 'complete' && method === 'POST') {
+      let cardId = String(b.cardId ?? '');
+      if (cardId) {
+        if (!UUID.test(cardId) || !(await q(`select 1 from stamp_cards where id = $1`, [cardId])).length) return bad('Cliente inexistente', 404);
+      } else {
+        const p = checkPerson(b);
+        if (typeof p === 'string') return bad(p);
+        cardId = (await cardForPhone(q, p.name, p.phone)).id;
+      }
+      return (await claim(q, 'id', seg[1], cardId, 'panel')) ? json({ ok: true, cardId }) : bad('Ese pedido ya tiene su sello.', 409);
+    }
+    if (!seg[2] && method === 'DELETE') {
+      await q(`delete from stamp_tickets where id = $1`, [seg[1]]);
+      return json({ ok: true });
+    }
+  }
+
+  if (seg[0] === 'gifts' && method === 'POST') {
+    const [c] = UUID.test(String(b.cardId)) ? await q<Row>(`${CARDS_SQL} where c.id = $1`, [b.cardId]) : [];
+    if (!c || !earned(c.stamps, c.friends).some((g) => g.kind === b.kind && g.n === b.n)) return bad('Ese regalo todavía no está ganado.', 409);
+    await q(`insert into stamp_gifts (card_id, kind, n) values ($1, $2, $3) on conflict do nothing`, [b.cardId, b.kind as GiftKind, b.n]);
+    return json({ ok: true });
+  }
+
+  if (seg[0] === 'cards' && UUID.test(seg[1] ?? '')) {
+    if (method === 'DELETE') {
+      await q(`delete from stamp_cards where id = $1`, [seg[1]]);
+      return json({ ok: true });
+    }
+    if (method === 'POST' && seg[2] === 'reminded') {
+      await q(`update stamp_cards set last_reminded_at = now() where id = $1`, [seg[1]]);
+      return json({ ok: true });
+    }
+    if (method === 'POST') {
+      const p = checkPerson(b);
+      if (typeof p === 'string') return bad(p);
+      const by = b.referredBy ? String(b.referredBy) : null;
+      if (by && (!UUID.test(by) || by === seg[1])) return bad('Quien lo recomendó no puede ser el mismo cliente.');
+      try {
+        await q(`update stamp_cards set name = $2, phone = normalize_ar_phone($3), referred_by = $4 where id = $1`, [seg[1], p.name, arWhatsapp(p.phone), by]);
+      } catch (e) {
+        return bad(/unique|duplicate/i.test((e as Error).message) ? 'Ya hay otro cliente con ese celular.' : 'No se pudo guardar', 409);
+      }
+      return json({ ok: true });
+    }
+  }
+
+  if (seg[0] === 'settings' && method === 'POST') {
+    const gifts = [b.giftHalf, b.giftFull, b.giftFriends, b.giftNewcomer].map((g) => text(g, 80));
+    if (!Number.isInteger(b.minOrder) || b.minOrder < 0 || gifts.some((g) => g.length < 3)) return bad('Revisá el monto mínimo y los regalos.');
+    await q(`update stamp_settings set min_order = $1, gift_half = $2, gift_full = $3, gift_friends = $4, gift_newcomer = $5`, [b.minOrder, ...gifts]);
+    return json({ ok: true });
+  }
+  return bad('No existe', 404);
+}

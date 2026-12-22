@@ -14,6 +14,8 @@ import { ProductEdit } from './ProductEdit';
 import { Zones } from './Zones';
 import { Coupons } from './Coupons';
 import { Recontact } from './Recontact';
+import { Sellos } from './Sellos';
+import { SellosQr } from './SellosQr';
 import { SettingsPage } from './SettingsPage';
 import './admin.css';
 
@@ -67,13 +69,8 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
           </div>
         </div>
         <nav className="adm-nav adm-wrap" aria-label="Secciones del panel">
-          <NavLink to="/admin/pedidos">Pedidos{unseen.size > 0 && <span className="adm-badge">{unseen.size}</span>}</NavLink>
-          <NavLink to="/admin/ventas">Ventas</NavLink>
-          <NavLink to="/admin/stock">Stock</NavLink>
-          <NavLink to="/admin/productos">Productos</NavLink>
-          <NavLink to="/admin/zonas">Zonas</NavLink>
-          <NavLink to="/admin/cupones">Cupones</NavLink>
-          <NavLink to="/admin/recontactar">Recontactar</NavLink>
+          <NavLink to="/admin/sellos">Sellos</NavLink>
+          <NavLink to="/admin/pedidos">Pedidos web{unseen.size > 0 && <span className="adm-badge">{unseen.size}</span>}</NavLink>
           <NavLink to="/admin/ajustes">Ajustes</NavLink>
         </nav>
       </header>
@@ -88,7 +85,9 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
       )}
       <main className="adm-wrap adm-main" id="main">
         <Routes>
-          <Route index element={<Navigate to="pedidos" replace />} />
+          <Route index element={<Navigate to="sellos" replace />} />
+          <Route path="sellos" element={<Sellos />} />
+          <Route path="sellos/qr" element={<SellosQr />} />
           <Route path="pedidos" element={<Orders />} />
           <Route path="ventas" element={<Sales />} />
           <Route path="stock" element={<Stock />} />
@@ -98,7 +97,7 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
           <Route path="cupones" element={<Coupons />} />
           <Route path="recontactar" element={<Recontact />} />
           <Route path="ajustes" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="pedidos" replace />} />
+          <Route path="*" element={<Navigate to="sellos" replace />} />
         </Routes>
       </main>
       <div className="adm-toast" role="status" aria-live="assertive">{toast}</div>
@@ -126,7 +125,7 @@ function Login({ onDone }: { onDone: (email: string) => void }) {
       <form className="tag-box adm-login-box" onSubmit={submit}>
         <div className="tag-in">
           <Logo className="adm-login-logo" />
-          <h1 className="d-m">Panel de pedidos</h1>
+          <h1 className="d-m">Panel de Ricordo</h1>
           <div className="field">
             <label className="field-label" htmlFor="adm-email">Email</label>
             <input id="adm-email" className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required={adminApi.mode === 'live'} />
@@ -138,7 +137,7 @@ function Login({ onDone }: { onDone: (email: string) => void }) {
           {error && <p className="field-error" role="alert">{error}</p>}
           <button type="submit" className="btn btn-ink btn-wide" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
           {adminApi.mode === 'demo' && <p className="small muted">Modo demo: cualquier email y la contraseña <b>{DEMO_PASSWORD}</b>.</p>}
-          <p className="small"><Link to="/">← Volver a la tienda</Link></p>
+          <p className="small"><Link to="/">← Volver a la web</Link></p>
         </div>
       </form>
     </main>
