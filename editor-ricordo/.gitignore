@@ -1,0 +1,14 @@
+# Videos y audios pesados: quedan solo en la compu
+crudos/**/*
+producto/**/*
+listos/**/*
+trabajo/**/*
+musica/**/*
+sonidos/**/*
+!**/.gitkeep
+!producto/indice.json
+!sonidos/LICENCIAS.md
+!musica/LICENCIAS.md
+!trabajo/*/
+!trabajo/*/edicion.json
+__pycache__/
