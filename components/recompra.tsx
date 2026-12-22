@@ -18,7 +18,7 @@ function FilaAviso({ aviso }: { aviso: AvisoRecompra }) {
   const { toast } = useToast();
   const [telefono, setTelefono] = useState("");
   const { cliente, whatsapp } = aviso;
-  const [mensaje, setMensaje] = useState(() => mensajeRecompra(cliente, aviso.dormido));
+  const [mensaje, setMensaje] = useState(() => mensajeRecompra(cliente, aviso.dormido, aviso.ultimo_producto));
   const [editando, setEditando] = useState(false);
 
   async function copiarMensaje() {

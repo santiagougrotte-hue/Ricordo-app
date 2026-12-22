@@ -36,7 +36,33 @@ export function diasEntreFechas(desde: string, hasta: string): number {
   return Math.round((Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86400000);
 }
 
+export type ProductoRecordable = "osobuco" | "calabaza" | "jamón y queso" | "lasaña";
+
+/** Solo los productos que siguen en el catálogo: nunca se le ofrece a alguien un gusto discontinuado. */
+const PRODUCTOS_RECORDABLES: [RegExp, ProductoRecordable][] = [
+  [/osobuco/, "osobuco"],
+  [/calabaza/, "calabaza"],
+  [/jam[oó]n/, "jamón y queso"],
+  [/lasa[nñ]a/, "lasaña"],
+];
+
+/** Lo que más llevó el cliente en su última compra, entre los productos que se siguen vendiendo. */
+function productoDeLaUltimaCompra(data: RicordoDataV2, clienteId: string, fecha: string): ProductoRecordable | null {
+  const pedidos = new Set(
+    data.pedidos.filter((p) => p.cliente_id === clienteId && p.fecha === fecha && p.estado !== "Cancelado").map((p) => p.id)
+  );
+  const items = data.pedido_items.filter((i) => pedidos.has(i.pedido_id)).sort((a, b) => b.cantidad - a.cantidad);
+  for (const i of items) {
+    const nombre = (i.nombre_historico ?? "").toLowerCase();
+    if (nombre.includes("salsa")) continue;
+    const encontrado = PRODUCTOS_RECORDABLES.find(([patron]) => patron.test(nombre));
+    if (encontrado) return encontrado[1];
+  }
+  return null;
+}
+
 export interface AvisoRecompra {
+  ultimo_producto: ProductoRecordable | null;
   cliente: Cliente;
   ultima_compra: string;
   dias: number;
@@ -66,6 +92,7 @@ export function avisosRecompra(data: RicordoDataV2, hoy: string): AvisoRecompra[
     avisos.push({
       cliente,
       ultima_compra: ultimaCompra,
+      ultimo_producto: productoDeLaUltimaCompra(data, cliente.id, ultimaCompra),
       dias,
       whatsapp: telefonoWhatsapp(cliente.telefono),
       dormido: dias > DIAS_CLIENTE_DORMIDO,
@@ -74,18 +101,29 @@ export function avisosRecompra(data: RicordoDataV2, hoy: string): AvisoRecompra[
   return avisos.sort((a, b) => a.dias - b.dias);
 }
 
-/** Mensaje sugerido: recordatorio corto para quien recién cumplió el plazo, y uno de reencuentro
- * para los dormidos. Sin promesas ni descuentos: eso lo agrega el dueño si quiere. */
-export function mensajeRecompra(cliente: Cliente, dormido = false): string {
+/** Mensaje sugerido. Al minorista se le nombra lo que llevó la última vez y se le ofrece la lasaña,
+ * con una pregunta fácil de contestar. Sin descuentos ni promesas: eso lo agrega el dueño. */
+export function mensajeRecompra(cliente: Cliente, dormido = false, ultimoProducto: ProductoRecordable | null = null): string {
   if (cliente.canal === "Mayorista")
     return dormido
       ? "¡Hola! Soy Santi, de Ricordo. ¿Cómo están? Hace un tiempo que no les llevo pastas y quería saber si les interesa volver a pedir. ¿Les paso la lista de precios actualizada?"
       : "¡Hola! Soy Santi, de Ricordo. ¿Cómo están? Estoy organizando la producción de esta semana, ¿quieren que les reserve cajas?";
   const pila = cliente.nombre.trim().split(/\s+/)[0];
-  const nombre = pila.charAt(0).toUpperCase() + pila.slice(1);
-  if (dormido)
-    return `¡Hola ${nombre}! Soy Santi, de Ricordo. ¿Cómo estás? Hace un tiempo que no te llevo pastas y me acordé de vos. ¿Querés que te pase lo que tengo esta semana?`;
-  return `¡Hola ${nombre}! Soy Santi, de Ricordo. ¿Cómo estás? Estoy organizando los pedidos de esta semana, ¿querés que te reserve algo?`;
+  const saludo = `¡Hola ${pila.charAt(0).toUpperCase() + pila.slice(1)}! Soy Santi, de Ricordo 👋`;
+  const pasta = ultimoProducto && ultimoProducto !== "lasaña" ? ultimoProducto : null;
+  if (dormido) {
+    const recuerdo = pasta ? `Hace rato que no te llevo las pastas de ${pasta} y me acordé de vos.` : "Hace rato que no te llevo nada y me acordé de vos.";
+    const oferta =
+      ultimoProducto === "lasaña"
+        ? "Esta semana hago lasaña con ragú, como la que llevaste."
+        : "Esta semana también hago lasaña con ragú, la que más me elogian: va directo al horno y resolvés la comida.";
+    return `${saludo}\n${recuerdo} ${oferta}\n¿Te guardo una para el finde? 🍝`;
+  }
+  if (pasta)
+    return `${saludo}\nEstoy armando las entregas de esta semana. ¿Te guardo las de ${pasta} que llevaste la última vez, o esta vez te tentás con la lasaña con ragú? Va directo al horno y resolvés la comida del finde 🍝\nDecime cuál y te la reservo.`;
+  if (ultimoProducto === "lasaña")
+    return `${saludo}\nEstoy armando las entregas de esta semana. ¿Te guardo otra lasaña con ragú para el finde, o esta vez probás las pastas rellenas de osobuco? 🍝\nDecime cuál y te la reservo.`;
+  return `${saludo}\nEstoy armando las entregas de esta semana y hay lasaña con ragú, la que más me elogian: va directo al horno y resolvés la comida del finde 🍝\n¿Te guardo una?`;
 }
 
 export function linkWhatsapp(numero: string, mensaje: string): string {

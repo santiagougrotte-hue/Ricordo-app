@@ -58,3 +58,14 @@ test("el mensaje cambia para dormidos y mayoristas, y corrige la minúscula del 
   assert.notEqual(mensajeRecompra(c, true), mensajeRecompra(c));
   assert.ok(mensajeRecompra(cli("M", { canal: "Mayorista" }), true).includes("lista de precios"));
 });
+
+test("nombra lo que más llevó en la última compra y nunca un gusto discontinuado", () => {
+  const item = (pedido_id: string, nombre_historico: string, cantidad: number) => ({ id: nombre_historico, pedido_id, nombre_historico, cantidad }) as never;
+  const d = con([cli("A"), cli("B")], [ped("A", "2026-10-01"), ped("A", "2026-11-20"), ped("B", "2026-11-25")]);
+  d.pedido_items = [item("A2026-10-01", "Lasaña", 9), item("A2026-11-20", "Salsa", 5), item("A2026-11-20", "Medialuna de osobuco", 2), item("A2026-11-20", "Ravioles de calabaza", 1), item("B2026-11-25", "Cintas al huevo", 3)];
+  const [b, a] = avisosRecompra(d, HOY);
+  assert.equal(a.ultimo_producto, "osobuco");
+  assert.ok(mensajeRecompra(a.cliente, false, a.ultimo_producto).includes("las de osobuco que llevaste"));
+  assert.equal(b.ultimo_producto, null);
+  assert.ok(!mensajeRecompra(b.cliente, false, null).includes("llevaste"));
+});
