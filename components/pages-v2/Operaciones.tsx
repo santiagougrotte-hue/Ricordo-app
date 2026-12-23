@@ -45,7 +45,9 @@ import {
   usaRellenoPorUnidad,
 } from "@/lib/rellenos";
 import { fARS, fNum, deshacerSaldoHistoricoCompra, quitarCompra } from "@/lib/calc-v2";
-import type { EstadoPagoCompra } from "@/lib/types-v2";
+import { aplicarPreciosNormales } from "@/lib/precios-compras";
+import { PreciosPorRevisar } from "@/components/precios-compras";
+import type { EstadoPagoCompra, RicordoDataV2 } from "@/lib/types-v2";
 import type { Proveedor } from "@/lib/types";
 
 interface ItemCompraForm {
@@ -63,7 +65,7 @@ function ComprasTab() {
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
     proveedor_id: "",
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: new Date().toLocaleDateString("sv-SE"),
     descripcion: "",
     estado_pago: "pagado" as EstadoPagoCompra,
     metodo_pago: "",
@@ -98,7 +100,7 @@ function ComprasTab() {
     }
     const compraId = uid("COM");
     const totalCompra = itemsValidos.reduce((acc, i) => acc + i.cantidad * i.precio_unitario, 0);
-    setData((d) => ({
+    const conCompra = (d: RicordoDataV2): RicordoDataV2 => ({
       ...d,
       compras: [
         ...d.compras,
@@ -128,10 +130,17 @@ function ComprasTab() {
               { id: uid("MOVF"), fecha: form.fecha, tipo: "egreso" as const, concepto: `Compra ${compraId}`, monto: totalCompra, metodo_pago: form.metodo_pago || undefined, origen_tipo: "compra_pago", origen_id: compraId, estado: "confirmado" as const },
             ]
           : d.movimientos_financieros,
-    }));
-    toast("Compra registrada");
+    });
+    // Afuera del setData para poder contar qué cambió; adentro se recalcula sobre el estado más nuevo.
+    const { aplicados, dudosos } = aplicarPreciosNormales(conCompra(data), compraId);
+    setData((d) => aplicarPreciosNormales(conCompra(d), compraId).data);
+    const avisos = [
+      aplicados.length > 0 && `costeo actualizado: ${aplicados.map((p) => p.insumo.nombre.trim()).join(", ")}`,
+      dudosos.length > 0 && `revisá el precio de ${dudosos.map((p) => p.insumo.nombre.trim()).join(", ")}`,
+    ].filter(Boolean);
+    toast(avisos.length > 0 ? `Compra registrada · ${avisos.join(" · ")}` : "Compra registrada");
     setModalOpen(false);
-    setForm({ proveedor_id: "", fecha: new Date().toISOString().slice(0, 10), descripcion: "", estado_pago: "pagado", metodo_pago: "", notas: "", items: [itemCompraVacio()] });
+    setForm({ proveedor_id: "", fecha: new Date().toLocaleDateString("sv-SE"), descripcion: "", estado_pago: "pagado", metodo_pago: "", notas: "", items: [itemCompraVacio()] });
   }
 
   function deshacerHistorico(compraId: string) {
@@ -157,7 +166,7 @@ function ComprasTab() {
           ? d.movimientos_financieros
           : [
               ...d.movimientos_financieros,
-              { id: uid("MOVF"), fecha: new Date().toISOString().slice(0, 10), tipo: "egreso" as const, concepto: `Compra ${compraId}`, monto: compra.total, origen_tipo: "compra_pago", origen_id: compraId, estado: "confirmado" as const },
+              { id: uid("MOVF"), fecha: new Date().toLocaleDateString("sv-SE"), tipo: "egreso" as const, concepto: `Compra ${compraId}`, monto: compra.total, origen_tipo: "compra_pago", origen_id: compraId, estado: "confirmado" as const },
             ],
       };
     });
@@ -169,6 +178,7 @@ function ComprasTab() {
       <div className="mb-4 flex justify-end">
         <Button onClick={() => setModalOpen(true)}>+ Nueva compra</Button>
       </div>
+      <PreciosPorRevisar />
       <Card>
         {compras.length === 0 ? (
           <EmptyState text="No hay compras registradas." />
@@ -461,7 +471,7 @@ function ProduccionTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
-  const hoy = () => new Date().toISOString().slice(0, 10);
+  const hoy = () => new Date().toLocaleDateString("sv-SE");
   const [form, setForm] = useState({ producto_id: "", cajas: 1, fecha: hoy(), notas: "" });
 
   const nombreGusto = (p: (typeof data.produccion)[number]) => {
@@ -645,7 +655,7 @@ function RellenosTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = new Date().toLocaleDateString("sv-SE");
   const [form, setForm] = useState({ producto_id: "", kg: 0, fecha: hoy, notas: "" });
   // Insumos del relleno con stock controlado (ej. almendras compradas en cantidad) — a diferencia
   // del resto del relleno, que se compra fresco para la tanda y no lleva stock, estos sí hay que

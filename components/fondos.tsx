@@ -4,7 +4,7 @@
 // seguridad y los préstamos internos que se sacan de ellos para comprar. Reemplaza las pestañas
 // SALDOS y FONDOS de la planilla de Finanzas.
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CircleAlert, Undo2, Trash2 } from "lucide-react";
 import { useStoreV2 } from "@/lib/store-v2";
 import { usePeriod } from "@/lib/period";
@@ -24,11 +24,48 @@ import {
   conPrestamoDevuelto,
   sinMovimientoFondo,
   conAjustesFondos,
+  conPlataMovida,
+  devolverDesdeCmv,
+  plataPorMover,
   type EstadoFondo,
 } from "@/lib/fondos";
 import type { FondoId, ConfigFondos } from "@/lib/types-v2";
 
 const hoyIso = () => new Date().toLocaleDateString("sv-SE");
+
+/** Mientras la app está abierta, devuelve los préstamos apenas el CMV junta la plata. */
+export function useDevolverPrestamos() {
+  const { data, setData, ready } = useStoreV2();
+  const { toast } = useToast();
+  useEffect(() => {
+    if (!ready) return;
+    const { devueltos } = devolverDesdeCmv(data, hoyIso());
+    if (devueltos.length === 0) return;
+    setData((d) => devolverDesdeCmv(d, hoyIso()).data);
+    toast(`CMV devolvió ${fARS(devueltos.reduce((a, m) => a + m.monto, 0))} a tus fondos`);
+  }, [ready, data, setData, toast]);
+}
+
+/** Recordatorio de mover la plata entre cuentas después de una devolución automática. */
+export function PlataPorMover() {
+  const { data, setData } = useStoreV2();
+  const lista = plataPorMover(data);
+  if (lista.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      {lista.map(({ fondo, monto }) => (
+        <div key={fondo} role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-green-dim px-4 py-3 text-[13px] text-text">
+          <span>
+            El CMV ya juntó lo que le prestaste. Pasá <strong>{fARS(monto)}</strong> de CMV a {NOMBRE_FONDO[fondo]}.
+          </span>
+          <Button size="sm" variant="green" onClick={() => setData((d) => conPlataMovida(d, fondo))}>
+            Ya la pasé
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function TarjetaFondo({ e, nota }: { e: EstadoFondo; nota: string }) {
   return (
@@ -109,7 +146,7 @@ function SacarPlata({ onGuardar }: { onGuardar: (fondo: FondoId, tipo: "prestamo
       </div>
       <p className="mt-3 text-[12px] text-text3">
         {tipo === "prestamo"
-          ? "Queda como plata que el negocio le debe al fondo hasta que marques que la devolviste."
+          ? "Entra a CMV. Cuando CMV junte la plata, la app la resta de ahí y la devuelve sola a este fondo."
           : "Sale del fondo y no vuelve: por ejemplo, una máquina nueva o cubrir un mes en pérdida."}
       </p>
       <div className="mt-4 flex justify-end">
@@ -130,7 +167,7 @@ function SacarPlata({ onGuardar }: { onGuardar: (fondo: FondoId, tipo: "prestamo
 }
 
 function Ajustes({ cfg, onCambio }: { cfg: ConfigFondos; onCambio: (c: Partial<ConfigFondos>) => void }) {
-  const campo = (label: string, key: keyof Omit<ConfigFondos, "movimientos" | "fecha_inicio">, sufijo?: string) => (
+  const campo = (label: string, key: keyof Omit<ConfigFondos, "movimientos" | "fecha_inicio" | "minimo_cmv">, sufijo?: string) => (
     <label className="block">
       <span className="mb-1.5 block text-[12.5px] text-text2">{label}</span>
       <span className="flex items-center gap-2">
@@ -154,6 +191,10 @@ function Ajustes({ cfg, onCambio }: { cfg: ConfigFondos; onCambio: (c: Partial<C
           <span className="mb-1.5 block text-[12.5px] text-text2">Llevando los fondos desde</span>
           <Input type="date" value={cfg.fecha_inicio} onChange={(e) => onCambio({ fecha_inicio: e.target.value })} />
         </label>
+        <label className="block">
+          <span className="mb-1.5 block text-[12.5px] text-text2">Dejar siempre en CMV</span>
+          <Input type="number" min={0} value={cfg.minimo_cmv ?? 0} onChange={(e) => onCambio({ minimo_cmv: Math.max(0, Number(e.target.value)) })} />
+        </label>
         {campo("Saldo inicial de reinversión", "saldo_inicial_reinversion")}
         {campo("Saldo inicial de seguridad", "saldo_inicial_seguridad")}
       </div>
@@ -176,6 +217,7 @@ export function FondosTab() {
 
   return (
     <div className="mx-auto max-w-[1180px] space-y-5">
+      <PlataPorMover />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <TarjetaFondo e={estado.reinversion} nota="Amortizaciones y parte de la ganancia, para reponer y comprar equipos" />
         <TarjetaFondo
@@ -231,7 +273,7 @@ export function FondosTab() {
             toast(tipo === "prestamo" ? "Préstamo registrado" : "Gasto registrado");
           }}
         />
-        <Bloque titulo="Préstamos sin devolver" bajada="Lo que el negocio le debe a tus fondos.">
+        <Bloque titulo="Préstamos sin devolver" bajada="Vuelven solos al fondo de donde salieron cuando CMV tiene la plata.">
           {estado.prestamos_pendientes.length === 0 ? (
             <p className="py-6 text-center text-[13px] text-text3">No le debés nada a los fondos.</p>
           ) : (
@@ -243,6 +285,7 @@ export function FondosTab() {
                       <span className="block truncate text-[13.5px] text-text">{p.concepto}</span>
                       <span className="text-[12px] text-text3">
                         {fFechaCorta(p.fecha)}, de {NOMBRE_FONDO[p.fondo]}
+                        {p.solo_a_mano && ", se devuelve a mano"}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-3">

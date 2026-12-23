@@ -5,6 +5,8 @@ import { Simulador } from "@/components/tablero";
 import { usePeriod } from "@/lib/period";
 import React, { useMemo, useState } from "react";
 import { useStoreV2 } from "@/lib/store-v2";
+import { preciosPorRevisar } from "@/lib/precios-compras";
+import { useRouter } from "@/lib/nav-context";
 import { useToast } from "@/lib/toast";
 import { uid } from "@/lib/id";
 import {
@@ -936,11 +938,26 @@ function SimuladorPrecios() {
   return <Simulador data={data} mes={mes} anio={anio} hoy={new Date().toLocaleDateString("sv-SE")} />;
 }
 
+/** El costeo de esta pantalla no es confiable mientras haya precios pagados sin pasar. */
+function AvisoPrecios() {
+  const { data } = useStoreV2();
+  const router = useRouter();
+  const cuantos = useMemo(() => preciosPorRevisar(data).filter((p) => p.productos.length > 0).length, [data]);
+  if (cuantos === 0) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange/20 bg-orange-dim px-4 py-3 text-[13px] text-text">
+      <span>{cuantos === 1 ? "Hay 1 insumo" : `Hay ${cuantos} insumos`} con un precio distinto al que pagaste. Los costos de abajo pueden estar mal.</span>
+      <Button size="sm" onClick={() => router.go("operaciones", "compras")}>Revisar precios</Button>
+    </div>
+  );
+}
+
 export function Productos() {
   const [tab, setTab] = useState("productos");
   return (
     <div>
       <PageHeader title="Productos" sub="Productos, recetas, márgenes, matriz BCG y costeo de productos nuevos" />
+      <AvisoPrecios />
       <FilterTabs
         value={tab}
         onChange={setTab}

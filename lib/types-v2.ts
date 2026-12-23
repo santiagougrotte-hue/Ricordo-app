@@ -269,6 +269,8 @@ export interface Insumo {
    * viejo, usado por Planificación para escalar por peso. */
   peso_unitario_g?: number;
   activo: boolean;
+  /** Último ítem de compra cuyo precio ya se tuvo en cuenta (aplicado o descartado) para el costeo. */
+  precio_revisado?: string;
 }
 
 /** Libro único de movimientos de inventario — el stock de cualquier insumo o producto terminado
@@ -525,6 +527,10 @@ export interface MovimientoFondo {
   mes_origen?: string;
   /** Solo préstamos: fecha en que se devolvió. Sin fecha = todavía se debe. */
   devuelto_el?: string;
+  /** Lo devolvió la app sola porque el CMV ya tenía la plata, y falta pasarla de verdad de cuenta. */
+  falta_mover?: boolean;
+  /** Se deshizo una devolución automática: este préstamo se devuelve solo a mano. */
+  solo_a_mano?: boolean;
 }
 
 export interface ConfigFondos {
@@ -533,6 +539,8 @@ export interface ConfigFondos {
   pct_seguridad: number;
   /** Amortizaciones que se separan todos los meses para reponer equipos (van a reinversión). */
   amortizacion_mensual: number;
+  /** Plata que tiene que quedar siempre en CMV después de devolver un préstamo (por defecto, 0). */
+  minimo_cmv?: number;
   /** Meta del fondo de seguridad, en meses de costos fijos. */
   meses_meta_seguridad: number;
   /** Meta del fondo de reinversión (ej. la inversión para abrir el local). */

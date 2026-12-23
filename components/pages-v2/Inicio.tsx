@@ -9,6 +9,7 @@ import { uid } from "@/lib/id";
 import { usePeriod, MESES } from "@/lib/period";
 import { TableWrap, Td, EmptyState, Badge, Alert, Field, FormGrid, Input, Button } from "@/components/ui";
 import { ParaEscribirles } from "@/components/recompra";
+import { PlataPorMover } from "@/components/fondos";
 import { calcularFondoReposicion } from "@/lib/fondo-reposicion";
 import { Modal } from "@/components/Modal";
 import { Bloque, SeguimientoMes, CompraJueves, PlataPanel, MargenesPanel, Simulador } from "@/components/tablero";
@@ -85,7 +86,7 @@ export function Inicio() {
   const router = useRouter();
   const { mes, anio } = usePeriod();
   const [viajeModalOpen, setViajeModalOpen] = useState(false);
-  const [viajeForm, setViajeForm] = useState({ monto: 0, fecha: new Date().toISOString().slice(0, 10), nota: "" });
+  const [viajeForm, setViajeForm] = useState({ monto: 0, fecha: new Date().toLocaleDateString("sv-SE"), nota: "" });
 
   function guardarViaje() {
     if (viajeForm.monto <= 0) {
@@ -118,7 +119,7 @@ export function Inicio() {
     });
     toast("Viaje registrado");
     setViajeModalOpen(false);
-    setViajeForm({ monto: 0, fecha: new Date().toISOString().slice(0, 10), nota: "" });
+    setViajeForm({ monto: 0, fecha: new Date().toLocaleDateString("sv-SE"), nota: "" });
   }
 
   const hoy = useMemo(() => new Date().toLocaleDateString("sv-SE"), []);
@@ -241,6 +242,8 @@ export function Inicio() {
           </div>
         </Alert>
       )}
+
+      <PlataPorMover />
 
       <ParaEscribirles onVerTodos={() => router.go("ventas", "recompra")} />
 

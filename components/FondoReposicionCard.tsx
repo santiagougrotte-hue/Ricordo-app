@@ -28,12 +28,13 @@ export function FondoReposicionCard({ className = "mb-4" }: { className?: string
       <div>
         <InfoRow label="CMV vendido (masa, relleno y packaging)" value={fARS(f.cmv_vendido)} />
         <InfoRow label="− Compras de insumos" value={fARS(f.compras)} />
-        <InfoRow label="= Disponible" value={fARS(f.cmv_vendido - f.compras)} color={color(f.cmv_vendido - f.compras)} />
+        {f.saldo_inicial_cmv - f.saldo_inicial_compras !== 0 && <InfoRow label="+ Saldo inicial" value={fARS(f.saldo_inicial_cmv - f.saldo_inicial_compras)} />}
+        {f.prestado > 0 && <InfoRow label="+ Prestado por tus fondos, a devolver" value={fARS(f.prestado)} />}
+        <InfoRow label="= Disponible" value={fARS(f.disponible_total)} color={color(f.disponible_total)} />
       </div>
       <p className="mt-3 text-[11.5px] text-text3">
         Es lo que las ventas entregadas te devolvieron para reponer mercadería, menos lo que ya compraste. Si da negativo,
         compraste más de lo vendido (está en stock o en el freezer).
-        {f.saldo_inicial_cmv !== 0 && ` Incluye el saldo inicial de CMV de Configuración (${fARS(f.saldo_inicial_cmv)}).`}
       </p>
     </Card>
   );

@@ -6,11 +6,13 @@
 //   · Cada mes cerrado sugiere lo que hay que separar: las amortizaciones van a reinversión, y si
 //     el negocio ganó plata (resultado neto del EERR) se reparte con los % configurados. Si perdió,
 //     sugiere cubrir la pérdida con el fondo de seguridad. Nada se registra solo: se confirma.
-//   · Un préstamo sale del fondo hasta que se marca devuelto.
+//   · Un préstamo sale del fondo y entra a CMV. Cuando el CMV junta la plata para devolverlo, la app
+//     lo resta de CMV y lo vuelve a poner en el fondo de donde salió, sola.
 // Estos fondos son una forma de repartir la plata de la caja; no cambian el saldo de caja.
 
 import type { RicordoDataV2, ConfigFondos, FondoId, MovimientoFondo } from "./types-v2";
 import { mesAnterior, ultimoDiaMes } from "./calc-v2";
+import { calcularFondoReposicion } from "./fondo-reposicion";
 import { amortizacionesMensuales, configNegocio, costosFijosMensuales, deudaConSanti, maquinariaComprada, resultadoMes } from "./negocio";
 
 export const NOMBRE_FONDO: Record<FondoId, string> = {
@@ -159,8 +161,42 @@ export function conMovimientosFondo(data: RicordoDataV2, nuevos: MovimientoFondo
   return conConfig(data, (c) => ({ ...c, movimientos: [...c.movimientos, ...nuevos] }));
 }
 
+/** Marca devuelto a mano. Sin fecha lo deshace, y desde ahí la app no lo vuelve a devolver sola. */
 export function conPrestamoDevuelto(data: RicordoDataV2, id: string, fecha: string | undefined): RicordoDataV2 {
-  return conConfig(data, (c) => ({ ...c, movimientos: c.movimientos.map((m) => (m.id === id ? { ...m, devuelto_el: fecha } : m)) }));
+  return conConfig(data, (c) => ({
+    ...c,
+    movimientos: c.movimientos.map((m) => (m.id === id ? { ...m, devuelto_el: fecha, falta_mover: undefined, solo_a_mano: fecha ? m.solo_a_mano : true } : m)),
+  }));
+}
+
+/** Devuelve los préstamos que el CMV ya puede pagar enteros, del más viejo al más nuevo. Se frena en el
+ * primero que no alcanza: así nunca deja al CMV sin plata para terminar una compra. */
+export function devolverDesdeCmv(data: RicordoDataV2, hoy: string): { data: RicordoDataV2; devueltos: MovimientoFondo[] } {
+  const movimientos = data.configuracion.fondos?.movimientos ?? [];
+  const pendientes = movimientos.filter((m) => m.tipo === "prestamo" && !m.devuelto_el && !m.solo_a_mano && m.fecha <= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  if (pendientes.length === 0) return { data, devueltos: [] };
+  let enCmv = calcularFondoReposicion(data).disponible_total - (configFondos(data).minimo_cmv ?? 0);
+  const devueltos: MovimientoFondo[] = [];
+  for (const m of pendientes) {
+    if (enCmv < m.monto) break;
+    enCmv -= m.monto;
+    devueltos.push(m);
+  }
+  if (devueltos.length === 0) return { data, devueltos };
+  const ids = new Set(devueltos.map((m) => m.id));
+  return { data: conConfig(data, (c) => ({ ...c, movimientos: c.movimientos.map((m) => (ids.has(m.id) ? { ...m, devuelto_el: hoy, falta_mover: true } : m)) })), devueltos };
+}
+
+/** Cuánta plata hay que pasar de verdad de CMV a cada fondo por las devoluciones automáticas. */
+export function plataPorMover(data: RicordoDataV2): { fondo: FondoId; monto: number }[] {
+  const movs = (data.configuracion.fondos?.movimientos ?? []).filter((m) => m.falta_mover);
+  return (["reinversion", "seguridad"] as const)
+    .map((fondo) => ({ fondo, monto: movs.filter((m) => m.fondo === fondo).reduce((a, m) => a + m.monto, 0) }))
+    .filter((x) => x.monto > 0);
+}
+
+export function conPlataMovida(data: RicordoDataV2, fondo: FondoId): RicordoDataV2 {
+  return conConfig(data, (c) => ({ ...c, movimientos: c.movimientos.map((m) => (m.fondo === fondo && m.falta_mover ? { ...m, falta_mover: undefined } : m)) }));
 }
 
 export function sinMovimientoFondo(data: RicordoDataV2, id: string): RicordoDataV2 {

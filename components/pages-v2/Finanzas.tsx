@@ -89,7 +89,7 @@ function CajaTab() {
   const { toast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: new Date().toLocaleDateString("sv-SE"),
     tipo: "ingreso" as "ingreso" | "egreso",
     tipoEspecial: "normal" as TipoEspecialMovimiento,
     concepto: "",
@@ -133,7 +133,7 @@ function CajaTab() {
     }));
     toast(`${LABEL_TIPO_ESPECIAL[form.tipoEspecial]} registrado`);
     setModalOpen(false);
-    setForm({ fecha: new Date().toISOString().slice(0, 10), tipo: "ingreso", tipoEspecial: "normal", concepto: "", monto: 0, metodo_pago: "" });
+    setForm({ fecha: new Date().toLocaleDateString("sv-SE"), tipo: "ingreso", tipoEspecial: "normal", concepto: "", monto: 0, metodo_pago: "" });
   }
 
   function eliminar(id: string) {
@@ -351,7 +351,7 @@ function GastosTab() {
     subcategoria: "",
     concepto: "",
     monto: 0,
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: new Date().toLocaleDateString("sv-SE"),
   });
 
   const gastos = useMemo(() => {
@@ -385,7 +385,7 @@ function GastosTab() {
     });
     toast("Gasto registrado");
     setModalOpen(false);
-    setForm({ grupo: "Costo Fijo", subcategoria: "", concepto: "", monto: 0, fecha: new Date().toISOString().slice(0, 10) });
+    setForm({ grupo: "Costo Fijo", subcategoria: "", concepto: "", monto: 0, fecha: new Date().toLocaleDateString("sv-SE") });
   }
 
   return (
@@ -847,7 +847,7 @@ const ESTADO_CUENTA_COLOR: Record<string, "green" | "orange" | "red" | "blue"> =
 };
 
 function hoyIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Date().toLocaleDateString("sv-SE");
 }
 
 function CuentasPorCobrarTab() {

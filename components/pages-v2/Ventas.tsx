@@ -113,7 +113,7 @@ interface PedidoForm {
 function formVacio(): PedidoForm {
   return {
     cliente_id: "",
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: new Date().toLocaleDateString("sv-SE"),
     canal: "Minorista",
     estado: "Confirmado",
     metodo_pago: "",

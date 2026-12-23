@@ -28,6 +28,7 @@ import { Modal } from "@/components/Modal";
 import { fARS, fNum, calcularStock, valorStockInsumos, categoriasPorAmbito, insumosBajoMinimo } from "@/lib/calc-v2";
 import { unidadesPorCajaStock } from "@/lib/rellenos";
 import { calcularAlertasStock } from "@/lib/ia-stock";
+import { ultimasCompras } from "@/lib/precios-compras";
 import type { SeveridadAlerta } from "@/lib/ia-stock";
 import type { Insumo, TipoInsumo, TipoInventarioMovimiento, TipoItemStock, RicordoDataV2 } from "@/lib/types-v2";
 
@@ -104,7 +105,7 @@ function MateriasPrimasTab() {
       return;
     }
     if (editando) {
-      setData((d) => ({ ...d, insumos: d.insumos.map((i) => (i.id === editando ? { ...i, ...form } : i)) }));
+      setData((d) => ({ ...d, insumos: d.insumos.map((i) => (i.id === editando ? { ...i, ...form, precio_revisado: form.precio_actual !== i.precio_actual ? ultimasCompras(d).get(i.id)?.item.id ?? i.precio_revisado : i.precio_revisado } : i)) }));
       toast("Insumo actualizado");
     } else {
       setData((d) => ({ ...d, insumos: [...d.insumos, { id: uid("INS"), ...form }] }));
@@ -127,7 +128,7 @@ function MateriasPrimasTab() {
         ...d.inventario_movimientos,
         {
           id: uid("MOV"),
-          fecha: new Date().toISOString().slice(0, 10),
+          fecha: new Date().toLocaleDateString("sv-SE"),
           tipo: "conteo" as const,
           origen_tipo: "conteo_manual",
           item_tipo: "insumo" as const,
@@ -461,7 +462,7 @@ function MovimientosTab() {
   const [tipoFiltro, setTipoFiltro] = useState("todos");
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: new Date().toLocaleDateString("sv-SE"),
     tipo: "ajuste" as TipoInventarioMovimiento,
     item_tipo: "insumo" as TipoItemStock,
     item_id: "",
@@ -598,7 +599,7 @@ function MovimientosTab() {
 
 function AlertasStockTab() {
   const { data } = useStoreV2();
-  const hoy = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const hoy = useMemo(() => new Date().toLocaleDateString("sv-SE"), []);
   const alertas = useMemo(() => calcularAlertasStock(data, hoy), [data, hoy]);
   const criticas = alertas.filter((a) => a.severidad === "critica");
   const importantes = alertas.filter((a) => a.severidad === "importante");
@@ -717,7 +718,7 @@ function ProductosTerminadosTab() {
         ...d.inventario_movimientos,
         {
           id: uid("MOV"),
-          fecha: new Date().toISOString().slice(0, 10),
+          fecha: new Date().toLocaleDateString("sv-SE"),
           tipo: "conteo" as const,
           origen_tipo: "conteo_manual",
           item_tipo: "producto" as const,
