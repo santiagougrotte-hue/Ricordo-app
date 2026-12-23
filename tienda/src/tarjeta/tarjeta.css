@@ -1,0 +1,23 @@
+/* Cartoncito de sellos. Solo variables de styles/tokens.css. */
+.carton-top { display: flex; align-items: center; min-height: calc(var(--tap-min) + var(--space-3)); }
+.carton-page { max-width: 34rem; display: grid; gap: var(--space-6); justify-items: start; align-content: start; padding-block: var(--space-6) var(--space-16); }
+.carton-page > * { max-width: 100%; }
+.carton { width: 100%; }
+.carton-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.carton-logo { width: 7.5rem; color: var(--color-logo); }
+.carton-name { font-size: calc(var(--text-hand) * 1.4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carton-slots { list-style: none; margin: var(--space-5) 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
+.carton-slot { position: relative; aspect-ratio: 1; display: grid; place-items: center; border: 1.5px dashed var(--color-text-muted); border-radius: var(--radius-round); }
+.carton-slot.gift { border: var(--rule-label) solid var(--color-stamp); }
+.carton-n { font: var(--weight-regular) var(--text-display-l) / 1 var(--font-display); color: var(--color-text-muted); opacity: 0.55; }
+.carton-slot.on .carton-n, .carton-slot.on .carton-gift { visibility: hidden; }
+.carton-gift { position: absolute; bottom: 20%; color: var(--color-stamp); }
+.carton-stamp { position: absolute; inset: 0; width: 100%; height: 100%; }
+.carton-slot:nth-child(even) .carton-stamp { transform: rotate(7deg); }
+.carton-slot.wait { border: 2px dashed var(--color-stamp); }
+.carton-msg { border-top: 1px dashed var(--color-text-muted); padding-top: var(--space-4); text-wrap: balance; }
+.carton-block { display: grid; gap: var(--space-3); justify-items: start; width: 100%; border-top: var(--rule-label) solid var(--color-rule); padding-top: var(--space-5); }
+.carton-gifts { margin: 0; padding-left: var(--space-5); font-size: var(--text-body-l); }
+.carton-form { display: grid; gap: var(--space-4); width: 100%; }
+.carton-hero-logo { width: min(20rem, 80%); color: var(--color-logo); }
+@media (min-width: 480px) { .carton-slots { gap: var(--space-5); } }
