@@ -456,6 +456,15 @@ export interface ItemCostoFijo {
   /** Las amortizaciones se separan en el fondo de reinversión; el resto se paga de la cuenta de costos fijos. */
   se_paga_desde: "costos_fijos" | "reinversion";
   nota?: string;
+  /** Si está, el costo se paga en dólares y los montos en pesos se recalculan solos con la cotización. */
+  monto_usd?: number;
+}
+
+export type TipoDolar = "tarjeta" | "oficial";
+export interface CotizacionDolar {
+  tipo: TipoDolar;
+  valor: number;
+  consultado_el: string;
 }
 
 export interface GastoAnotado {
@@ -489,6 +498,9 @@ export interface ConfigNegocio {
   /** "AAAA-MM:itemId" → fecha en que se pagó ese costo fijo ese mes. */
   pagos_costos_fijos: Record<string, string>;
   gastos: GastoAnotado[];
+  /** Con qué dólar se pasan a pesos los costos en US$ (por defecto, tarjeta) y la última cotización. */
+  tipo_dolar?: TipoDolar;
+  dolar?: CotizacionDolar;
   escenario: {
     capacidad_casa: number;
     capacidad_local: number;

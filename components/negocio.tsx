@@ -4,7 +4,7 @@
 // parámetros del negocio para Configuración. Reemplazan COSTOS_FIJOS, GASTOS, EERR_MENSUAL,
 // ESCENARIO_LOCAL y PARAMETROS de la planilla de Finanzas.
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Check, Plus, Trash2, Undo2 } from "lucide-react";
 import { useStoreV2 } from "@/lib/store-v2";
 import { usePeriod, MESES } from "@/lib/period";
@@ -25,11 +25,13 @@ import {
   costosFijosMensuales,
   deudaConSanti,
   estadoCostosFijosMes,
+  promedioGastos,
   resultadoMes,
 } from "@/lib/negocio";
 import { calcularEquilibrioMes } from "@/lib/tablero";
 import { ventasPorGustoRef } from "@/lib/planificacion";
-import type { ConfigNegocio, ItemCostoFijo } from "@/lib/types-v2";
+import { aplicarCotizacion, buscarCotizacion, cotizacionVencida, enPesos, hayCostosEnDolares, NOMBRE_DOLAR } from "@/lib/dolar";
+import type { ConfigNegocio, ItemCostoFijo, TipoDolar } from "@/lib/types-v2";
 
 const hoyIso = () => new Date().toLocaleDateString("sv-SE");
 
@@ -64,6 +66,29 @@ function MontoEditable({ valor, onGuardar, ancho = "w-28" }: { valor: number; on
   );
 }
 
+/** Mantiene al día la cotización mientras la app está abierta. Si falla, queda la última guardada. */
+export function useDolarAlDia() {
+  const { data, setData, ready } = useStoreV2();
+  const tipo = configNegocio(data).tipo_dolar ?? "tarjeta";
+  const hayDolares = hayCostosEnDolares(data);
+  const vigente = configNegocio(data).dolar;
+  useEffect(() => {
+    if (!ready || !hayDolares) return;
+    let activo = true;
+    const revisar = async () => {
+      if (vigente && vigente.tipo === tipo && Date.now() - Date.parse(vigente.consultado_el) < 12 * 3600_000) return;
+      const c = await buscarCotizacion(tipo);
+      if (c && activo) setData((d) => (cotizacionVencida(d, Date.now()) ? aplicarCotizacion(d, c) : d));
+    };
+    void revisar();
+    const t = setInterval(revisar, 30 * 60_000);
+    return () => {
+      activo = false;
+      clearInterval(t);
+    };
+  }, [ready, hayDolares, tipo, vigente, setData]);
+}
+
 // --- Costos fijos y gastos -----------------------------------------------------------------------
 
 function CostosFijos() {
@@ -76,7 +101,14 @@ function CostosFijos() {
   const set = (cambio: (x: ConfigNegocio) => ConfigNegocio) => setData((d) => conNegocio(d, cambio));
   const editar = (id: string, campos: Partial<ItemCostoFijo>) =>
     set((x) => ({ ...x, costos_fijos: x.costos_fijos.map((c) => (c.id === id ? { ...c, ...campos } : c)) }));
-  const items = verLocal ? n.costos_fijos : n.costos_fijos.filter((c) => c.monto_casa > 0);
+  // Sin cotización todavía, se dejan los pesos que había hasta que llegue la primera.
+  const ponerDolares = (id: string, usd: number) => editar(id, { monto_usd: usd, ...(n.dolar ? enPesos(usd, n.dolar) : {}) });
+  function cargarEnDolares(c: ItemCostoFijo) {
+    const texto = window.prompt(`¿Cuántos dólares por mes te cobran de ${c.nombre}? Poné el número del resumen, con impuestos si los tiene.`);
+    const usd = Number((texto ?? "").replace(/[^0-9.,]/g, "").replace(",", "."));
+    if (usd > 0) ponerDolares(c.id, usd);
+  }
+  const items = verLocal ? n.costos_fijos : n.costos_fijos.filter((c) => c.monto_casa > 0 || c.monto_local === 0 || c.monto_usd != null);
 
   return (
     <Bloque
@@ -105,6 +137,22 @@ function CostosFijos() {
           <MontoEditable valor={n.saldo_cuenta_costos_fijos} onGuardar={(v) => set((x) => ({ ...x, saldo_cuenta_costos_fijos: v }))} />
         </span>
       </div>
+      {hayCostosEnDolares(data) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[13px] text-text2">
+          <span role="status">
+            {n.dolar
+              ? `${NOMBRE_DOLAR[n.dolar.tipo]}: ${fARS(n.dolar.valor)}, actualizado el ${new Date(n.dolar.consultado_el).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+              : "Buscando la cotización… Si no aparece, revisá la conexión."}
+          </span>
+          <label className="flex items-center gap-2">
+            Se pagan con
+            <Select value={n.tipo_dolar ?? "tarjeta"} onChange={(e) => set((x) => ({ ...x, tipo_dolar: e.target.value as TipoDolar }))} style={{ width: 210 }}>
+              <option value="tarjeta">Tarjeta, en pesos</option>
+              <option value="oficial">Dólares propios</option>
+            </Select>
+          </label>
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-[12.5px] [font-variant-numeric:tabular-nums]">
           <thead>
@@ -132,9 +180,28 @@ function CostosFijos() {
                     <div className="px-1.5 text-[11.5px] text-text3">{c.categoria}</div>
                   </td>
                   <td className="px-2 py-2 text-right">
-                    <MontoEditable valor={c.monto_casa} onGuardar={(v) => editar(c.id, { monto_casa: v })} />
+                    {c.monto_usd != null ? (
+                      <>
+                        <span className="inline-flex items-center gap-1.5 text-text2">
+                          US$
+                          <MontoEditable valor={c.monto_usd} onGuardar={(v) => ponerDolares(c.id, v)} ancho="w-20" />
+                        </span>
+                        <div className="mt-1 text-[11.5px] text-text3">{n.dolar ? `= ${fARS(c.monto_casa)}` : "sin cotización"}</div>
+                      </>
+                    ) : (
+                      <MontoEditable valor={c.monto_casa} onGuardar={(v) => editar(c.id, { monto_casa: v })} />
+                    )}
+                    {!esAmortizacion && (
+                      <button
+                        onClick={() => (c.monto_usd != null ? editar(c.id, { monto_usd: undefined }) : cargarEnDolares(c))}
+                        className="mt-1 block w-full text-right text-[11.5px] text-accent hover:text-accent2"
+                      >
+                        {c.monto_usd != null ? "Pasar a pesos" : "Cargar en US$"}
+                      </button>
+                    )}
                   </td>
-                  {verLocal && (
+                  {verLocal && c.monto_usd != null && <td className="px-2 py-2 text-right text-text2">{fARS(c.monto_local)}</td>}
+                  {verLocal && c.monto_usd == null && (
                     <td className="px-2 py-2 text-right">
                       <MontoEditable valor={c.monto_local} onGuardar={(v) => editar(c.id, { monto_local: v })} />
                     </td>
@@ -222,10 +289,17 @@ function Gastos() {
   const set = (cambio: (x: ConfigNegocio) => ConfigNegocio) => setData((d) => conNegocio(d, cambio));
   const delMes = n.gastos.filter((g) => g.fecha.startsWith(claveMesN(mes, anio))).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const deuda = deudaConSanti(data);
+  const promedio = promedioGastos(data, hoyIso());
   const valido = form.concepto.trim() && typeof form.monto === "number" && form.monto > 0;
 
   return (
     <Bloque titulo="Gastos" bajada="Lo que no es costo fijo ni compra de insumos: nafta, arreglos, una máquina. Se cargan uno por uno cuando pasan.">
+      {promedio.por_categoria.length > 0 && (
+        <p className="mb-4 text-[13px] text-text2">
+          Promedio por mes ({promedio.meses === 1 ? "último mes cerrado" : `últimos ${promedio.meses} meses cerrados`}):{" "}
+          {promedio.por_categoria.map(([c, m]) => `${c} ${fARS(m)}`).join(" · ")}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-3 rounded-2xl bg-surface2 p-4 sm:grid-cols-6">
         <label className="sm:col-span-2">
           <span className="mb-1.5 block text-[12px] text-text2">Concepto</span>

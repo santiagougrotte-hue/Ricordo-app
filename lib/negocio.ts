@@ -259,3 +259,20 @@ export function calcularEscenario(
     meses_recupero: extra > 0 ? inversion_total / extra : null,
   };
 }
+
+/** Lo que cambia mes a mes (nafta, publicidad…) no se estima: se promedia lo anotado en los últimos
+ * 3 meses cerrados, contando solo desde el primer mes con gastos cargados. */
+export function promedioGastos(data: RicordoDataV2, hoy: string): { meses: number; por_categoria: [string, number][] } {
+  const gastos = configNegocio(data).gastos.filter((g) => g.categoria !== CATEGORIA_MAQUINARIA);
+  const primero = gastos.map((g) => g.fecha.slice(0, 7)).sort()[0];
+  const [anio, mes] = hoy.split("-").map(Number);
+  const claves = [1, 2, 3]
+    .map((i) => new Date(Date.UTC(anio, mes - 1 - i, 1)).toISOString().slice(0, 7))
+    .filter((c) => primero && c >= primero);
+  const total = new Map<string, number>();
+  for (const g of gastos) if (claves.includes(g.fecha.slice(0, 7))) total.set(g.categoria, (total.get(g.categoria) ?? 0) + g.monto);
+  return {
+    meses: claves.length,
+    por_categoria: [...total].map(([c, m]): [string, number] => [c, Math.round(m / claves.length)]).sort((a, b) => b[1] - a[1]),
+  };
+}
