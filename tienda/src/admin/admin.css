@@ -204,7 +204,7 @@
 .qr-logo { width: 26mm; color: #da3833; }
 .qr-title { font: 400 5mm / 1.1 var(--font-display); margin-top: 2mm; }
 .qr-text { font-size: 2.9mm; line-height: 1.3; margin-top: 1mm; }
-.qr-name { color: inherit; font-size: 5mm; margin-top: 1mm; }
+
 @media print {
   @page { size: A4; margin: 10mm; }
   html, body, .adm { background: #fff !important; }

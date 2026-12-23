@@ -1,4 +1,4 @@
--- Cartoncito de sellos: un QR único por pedido. La web deja de ser tienda y pasa a ser la tarjeta del cliente.
+-- Cartoncito de sellos: un QR general, igual en todas las cajas. El cliente pide el sello y se confirma en el panel. La web deja de ser tienda y pasa a ser la tarjeta del cliente.
 create table stamp_settings (
   id              boolean primary key default true check (id),
   min_order       int  not null default 25000 check (min_order >= 0),          -- desde qué monto el pedido suma sello
@@ -20,19 +20,30 @@ create table stamp_cards (
 );
 create index stamp_cards_referred_idx on stamp_cards (referred_by);
 
--- Un ticket = un pedido = un sello. order_ref único: el mismo pedido nunca da dos QR.
+-- Un ticket = un pedido = un sello. Llegan desde la app de gestión (order_ref único) o se crean al
+-- confirmar un escaneo sin pedido cargado.
 create table stamp_tickets (
   id             uuid primary key default gen_random_uuid(),
-  code           text not null unique,
   order_ref      text not null unique,
   customer_name  text not null default '',
   order_date     date not null,
-  total          int  not null check (total >= 0),
+  total          int  not null default 0 check (total >= 0),
   created_at     timestamptz not null default now(),
   card_id        uuid references stamp_cards(id) on delete set null,
   claimed_at     timestamptz,
   claimed_by     text check (claimed_by in ('cliente', 'panel'))
 );
+
+-- Escaneos del QR general que esperan confirmación. Uno pendiente por tarjeta, como mucho.
+create table stamp_requests (
+  id           uuid primary key default gen_random_uuid(),
+  card_id      uuid not null references stamp_cards(id) on delete cascade,
+  needs_link   boolean not null default false,       -- escaneó desde otro celular: hay que mandarle su link
+  created_at   timestamptz not null default now(),
+  resolved_at  timestamptz,
+  result       text check (result in ('confirmed', 'rejected'))
+);
+create unique index stamp_requests_pending_idx on stamp_requests (card_id) where resolved_at is null;
 create index stamp_tickets_card_idx on stamp_tickets (card_id);
 
 -- Regalos ya entregados. Los ganados se calculan de los sellos (nunca se guardan dos verdades).
@@ -48,6 +59,7 @@ alter table stamp_settings enable row level security;
 alter table stamp_cards enable row level security;
 alter table stamp_tickets enable row level security;
 alter table stamp_gifts enable row level security;
+alter table stamp_requests enable row level security;
 
 -- La tienda deja de vender: se apagan el descuento por cliente frecuente y los mails automáticos con cupón.
 update store_settings set loyalty_enabled = false, reminder_enabled = false;

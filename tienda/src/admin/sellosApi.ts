@@ -1,9 +1,10 @@
 import type { GiftKind, PendingGift, StampSettings } from '../lib/sellos';
 
-export interface Ticket { id: string; code: string; orderRef: string; customerName: string; orderDate: string; total: number; days: number; claimedAt: string | null; claimedBy: string | null; cardId: string | null; cardName: string | null }
+export interface Ticket { id: string; orderRef: string; customerName: string; orderDate: string; total: number; days: number; claimedAt: string | null; claimedBy: string | null; cardId: string | null; cardName: string | null }
 export interface CardRow { id: string; token: string; refCode: string; name: string; phone: string; stamps: number; filled: number; lastOrder: string | null; friends: number; referredBy: string | null; referrerName: string | null; message: string; gifts: PendingGift[]; push: boolean; remindedAt: string | null }
-export interface SellosData { settings: StampSettings; tickets: Ticket[]; cards: CardRow[] }
-export interface QrOrder { ref: string; name: string; date: string; total: number }
+export interface StampRequest { id: string; cardId: string; needsLink: boolean; createdAt: string }
+export interface SellosData { settings: StampSettings; requests: StampRequest[]; tickets: Ticket[]; cards: CardRow[] }
+export interface SellosOrder { ref: string; name: string; date: string; total: number }
 
 async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await fetch(`/api/admin/sellos${path}`, {
@@ -18,7 +19,9 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
 }
 export const sellosApi = {
   load: () => call<SellosData>(''),
-  makeQr: (orders: QrOrder[]) => call<{ tickets: { ref: string; code: string; name: string; date: string; claimed: boolean }[]; skipped: { ref: string; name: string; total: number }[]; minOrder: number }>('/tickets', 'POST', { orders }),
+  importOrders: (orders: SellosOrder[]) => call<{ tickets: { ref: string; name: string; claimed: boolean }[]; skipped: { ref: string; name: string; total: number }[]; minOrder: number }>('/tickets', 'POST', { orders }),
+  confirm: (id: string, ticketId: string | null) => call(`/requests/${id}/confirm`, 'POST', { ticketId }),
+  reject: (id: string) => call(`/requests/${id}/reject`, 'POST', {}),
   complete: (id: string, who: { cardId: string } | { name: string; phone: string }) => call(`/tickets/${id}/complete`, 'POST', who),
   removeTicket: (id: string) => call(`/tickets/${id}`, 'DELETE'),
   gift: (cardId: string, kind: GiftKind, n: number) => call('/gifts', 'POST', { cardId, kind, n }),

@@ -6,7 +6,7 @@ import { query } from '../../server/db';
 export default async (req: Request, context: Context) => {
   const body = await req.json().catch(() => null);
   try {
-    return await handleSellos(body, { query, ip: context.ip, secret: Netlify.env.get('SESSION_SECRET') ?? 'ricordo' });
+    return await handleSellos(body, { query, fetch, siteUrl: Netlify.env.get('URL'), ip: context.ip, secret: Netlify.env.get('SESSION_SECRET') ?? 'ricordo' });
   } catch (e) {
     console.error('[sellos]', e);
     return Response.json({ error: 'No pudimos cargar tu cartoncito. Probá de nuevo.' }, { status: 500 });

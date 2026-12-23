@@ -15,7 +15,7 @@ import { Zones } from './Zones';
 import { Coupons } from './Coupons';
 import { Recontact } from './Recontact';
 import { Sellos } from './Sellos';
-import { SellosQr } from './SellosQr';
+import { SellosPedidos, SellosQr } from './SellosQr';
 import { SettingsPage } from './SettingsPage';
 import './admin.css';
 
@@ -88,6 +88,7 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
           <Route index element={<Navigate to="sellos" replace />} />
           <Route path="sellos" element={<Sellos />} />
           <Route path="sellos/qr" element={<SellosQr />} />
+          <Route path="sellos/pedidos" element={<SellosPedidos />} />
           <Route path="pedidos" element={<Orders />} />
           <Route path="ventas" element={<Sales />} />
           <Route path="stock" element={<Stock />} />

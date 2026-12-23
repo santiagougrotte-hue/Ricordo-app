@@ -113,7 +113,7 @@ export async function handleAdmin(req: Request, path: string, env: AdminEnv, dep
   const body = async () => (await req.json().catch(() => ({}))) as Row;
 
   // ── Cartoncito de sellos ──
-  if (seg[0] === 'sellos') return handleSellosAdmin(req, seg.slice(1), q);
+  if (seg[0] === 'sellos') return handleSellosAdmin(req, seg.slice(1), q, { fetch });
 
   // ── Pedidos ──
   if (path === 'orders' && method === 'GET') {

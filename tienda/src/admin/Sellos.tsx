@@ -3,8 +3,9 @@ import { FRIENDS_NEEDED, REMIND_DAYS, rebuyText, SLOTS, WAIT_DAYS, type StampSet
 import { arWhatsapp } from '../lib/whatsapp';
 import { prettyPhone } from '../lib/orderMessage';
 import { money } from '../lib/money';
+import { Link } from 'react-router-dom';
 import { useLoad } from './useLoad';
-import { sellosApi, type CardRow, type SellosData, type Ticket } from './sellosApi';
+import { sellosApi, type CardRow, type SellosData, type StampRequest, type Ticket } from './sellosApi';
 
 const dm = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 const daysSince = (iso: string) => Math.floor((Date.now() - Date.parse(`${iso}T03:00:00Z`)) / 86400_000);
@@ -27,12 +28,21 @@ export function Sellos() {
     .sort((a, b) => b.lastOrder!.localeCompare(a.lastOrder!));
   return (
     <>
-      <h1 className="d-l">Sellos</h1>
+      <div className="adm-title-row">
+        <h1 className="d-l">Sellos</h1>
+        <Link className="btn btn-line" to="/admin/sellos/qr">QR para imprimir</Link>
+      </div>
       {msg && <p className={msg.ok ? 'field-hint' : 'field-error'} role="status">{msg.text}</p>}
+
+      <section className="adm-section sel-sec" aria-labelledby="s-req">
+        <h2 className="d-m" id="s-req">Sellos para confirmar ({data.requests.length})</h2>
+        {data.requests.length === 0 ? <p className="muted">Ninguno. Cuando un cliente escanea el QR de su caja, aparece acá.</p>
+          : <ul className="sel-list">{data.requests.map((w) => <Request key={w.id} w={w} data={data} open={open} run={run} />)}</ul>}
+      </section>
 
       <section className="adm-section sel-sec" aria-labelledby="s-late">
         <h2 className="d-m" id="s-late">Sin escanear hace más de {WAIT_DAYS} días ({late.length})</h2>
-        {late.length === 0 ? <p className="muted">Ninguno. Los pedidos aparecen acá si pasa una semana y el cliente no escaneó su QR.</p>
+        {late.length === 0 ? <p className="muted">Ninguno. Acá aparecen los pedidos que mandás desde tu app de gestión, si pasa una semana y el cliente no escaneó.</p>
           : <ul className="sel-list">{late.map((t) => <LateTicket key={t.id} t={t} data={data} run={run} />)}</ul>}
         {waiting.length > 0 && <p className="small muted">Además, {waiting.length === 1 ? 'hay 1 pedido' : `hay ${waiting.length} pedidos`} de esta semana esperando el escaneo: {waiting.map((t) => t.customerName || t.orderRef).join(', ')}.</p>}
       </section>
@@ -59,12 +69,45 @@ export function Sellos() {
 
       <section className="adm-section sel-sec" aria-labelledby="s-cards">
         <h2 className="d-m" id="s-cards">Clientes ({data.cards.length})</h2>
-        {data.cards.length === 0 ? <p className="muted">Todavía nadie escaneó su QR.</p>
+        {data.cards.length === 0 ? <p className="muted">Todavía nadie escaneó el QR.</p>
           : <ul className="sel-list">{data.cards.map((c) => <CardItem key={c.id} c={c} cards={data.cards} run={run} />)}</ul>}
       </section>
 
       <Rules key={JSON.stringify(data.settings)} settings={data.settings} run={run} />
     </>
+  );
+}
+
+const norm = (s: string) => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Mismo nombre, o el cliente puso solo su nombre de pila y hay un único pedido que coincide. */
+function guessOrder(name: string, open: Ticket[]): string {
+  const n = norm(name);
+  const exact = open.filter((t) => norm(t.customerName) === n);
+  const list = exact.length ? exact : open.filter((t) => norm(t.customerName).split(' ')[0] === n.split(' ')[0]);
+  return exact.length || list.length === 1 ? list[0].id : '';
+}
+
+function Request({ w, data, open, run }: { w: StampRequest; data: SellosData; open: Ticket[]; run: Run }) {
+  const c = data.cards.find((x) => x.id === w.cardId);
+  const [ticketId, setTicketId] = useState(() => (c ? guessOrder(c.name, open) : ''));
+  const [busy, setBusy] = useState(false);
+  if (!c) return null;
+  const act = (fn: () => Promise<unknown>, ok: string) => { setBusy(true); void run(fn, ok).finally(() => setBusy(false)); };
+  return (
+    <li className="sel-row">
+      <p><b>{c.name}</b><br /><span className="small muted">{prettyPhone(c.phone)} · escaneó el {new Date(w.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })} · {c.lastOrder ? `último sello por el pedido del ${dm(c.lastOrder)}` : 'primer sello'}</span>
+        {w.needsLink && <><br /><span className="small">Escaneó desde otro celular: mandale su cartoncito.</span></>}</p>
+      <form className="sel-form" onSubmit={(e) => { e.preventDefault(); act(() => sellosApi.confirm(w.id, ticketId || null), `Sello puesto a ${c.name}.`); }}>
+        <label className="field-label">Pedido
+          <select className="input" value={ticketId} onChange={(e) => setTicketId(e.target.value)}>
+            <option value="">Sin pedido de la lista</option>
+            {open.map((t) => <option key={t.id} value={t.id}>{t.customerName} · {dm(t.orderDate)} · {money(t.total)}</option>)}
+          </select>
+        </label>
+        <button type="submit" className="btn btn-ink" disabled={busy}>Confirmar sello</button>
+        <button type="button" className="link" disabled={busy} onClick={() => { if (confirm(`¿Rechazar el sello de ${c.name}?${c.stamps === 0 ? ' Como todavía no tiene sellos, se borra su registro.' : ''}`)) act(() => sellosApi.reject(w.id), 'Sello rechazado.'); }}>Rechazar</button>
+      </form>
+    </li>
   );
 }
 
@@ -79,7 +122,7 @@ function LateTicket({ t, data, run }: { t: Ticket; data: SellosData; run: Run })
   }
   return (
     <li className="sel-row">
-      <p><b>{t.customerName || 'Sin nombre'}</b><br /><span className="small muted">{dm(t.orderDate)} · {money(t.total)} · hace {t.days} días</span></p>
+      <p><b>{t.customerName || 'Sin nombre'}</b><br /><span className="small muted">{dm(t.orderDate)} · {money(t.total)} · hace {t.days} días</span>{same?.lastOrder && Math.abs(Date.parse(same.lastOrder) - Date.parse(t.orderDate)) <= 7 * 86400_000 && <><br /><span className="small">Ojo: ya tiene un sello del {dm(same.lastOrder)}. Puede ser este mismo pedido.</span></>}</p>
       <form className="sel-form" onSubmit={submit}>
         <label className="field-label">Cliente
           <select className="input" value={cardId} onChange={(e) => setCardId(e.target.value)}>
@@ -92,7 +135,7 @@ function LateTicket({ t, data, run }: { t: Ticket; data: SellosData; run: Run })
           <label className="field-label">Celular<input className="input" type="tel" required placeholder="11 4444 5555" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
         </>}
         <button type="submit" className="btn btn-ink">Poner el sello</button>
-        <button type="button" className="link" onClick={() => { if (confirm(`¿Sacar el pedido de ${t.customerName}? No suma sello y su QR deja de funcionar.`)) void run(() => sellosApi.removeTicket(t.id), 'Pedido sacado de la lista.'); }}>No suma sello</button>
+        <button type="button" className="link" onClick={() => { if (confirm(`¿Sacar el pedido de ${t.customerName}? No suma sello.`)) void run(() => sellosApi.removeTicket(t.id), 'Pedido sacado de la lista.'); }}>No suma sello</button>
       </form>
     </li>
   );

@@ -5,8 +5,9 @@ import { Stamp } from '../components/Stamp';
 import type { PushState } from '../admin/push';
 import { cardPushState, disableCardPush, enableCardPush } from './push';
 
-/** El cartoncito. `fresh` hace caer el último sello con la animación de sellar. */
-export function Card({ card, fresh }: { card: CardView; fresh?: boolean }) {
+/** El cartoncito. Con un sello pendiente, el próximo lugar queda marcado hasta que se confirma. */
+export function Card({ card }: { card: CardView }) {
+  const waiting = card.pending ? card.filled % SLOTS : -1;
   return (
     <section className="tag-box carton" aria-label="Tu cartoncito de sellos">
       <div className="tag-in">
@@ -19,16 +20,16 @@ export function Card({ card, fresh }: { card: CardView; fresh?: boolean }) {
             const on = i < card.filled;
             const gift = i === 1 || i === SLOTS - 1;
             return (
-              <li key={i} className={'carton-slot' + (on ? ' on' : '') + (gift ? ' gift' : '')}>
+              <li key={i} className={'carton-slot' + (on ? ' on' : '') + (gift ? ' gift' : '') + (i === waiting && !on ? ' wait' : '')}>
                 <span className="carton-n" aria-hidden="true">{i + 1}</span>
-                {gift && <span className="label carton-gift">Regalo</span>}
-                {on && <Stamp lines={['OK']} ring="RICORDO · HECHO A MANO ·" className={fresh && i === card.filled - 1 ? 'carton-stamp just' : 'carton-stamp'} />}
-                <span className="sr">{on ? `Sello ${i + 1} puesto` : `Sello ${i + 1} por juntar`}{gift ? ', este pedido viene con regalo' : ''}</span>
+                {i === waiting && !on ? <span className="label carton-gift">Pendiente</span> : gift && <span className="label carton-gift">Regalo</span>}
+                {on && <Stamp lines={['OK']} ring="RICORDO · HECHO A MANO ·" className="carton-stamp" />}
+                <span className="sr">{on ? `Sello ${i + 1} puesto` : i === waiting ? `Sello ${i + 1} pendiente` : `Sello ${i + 1} por juntar`}{gift ? ', este pedido viene con regalo' : ''}</span>
               </li>
             );
           })}
         </ol>
-        <p className="d-m carton-msg">{card.message}</p>
+        <p className="d-m carton-msg">{card.pending ? 'Tu sello está pendiente. Lo confirmamos en estos días.' : card.message}</p>
       </div>
     </section>
   );

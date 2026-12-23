@@ -1,4 +1,4 @@
-import type { CardView, StampSettings } from '../lib/sellos';
+import type { CardView } from '../lib/sellos';
 
 const TOKEN = 'ricordo-tarjeta';
 const REF = 'ricordo-recomendado';
@@ -19,14 +19,14 @@ async function call<T>(body: object): Promise<T> {
   return data;
 }
 
-export type OpenResult =
-  | { state: 'invalid' }
-  | { state: 'new'; firstName: string; settings: StampSettings }
-  | { state: 'stamped' | 'yours'; card: CardView; token?: string }
-  | { state: 'used'; card: CardView | null };
+export type ScanResult =
+  | { state: 'new' }
+  | { state: 'asked' | 'waiting'; card: CardView; token?: string }
+  /** Ese celular ya tiene cartoncito, guardado en otro teléfono o navegador. */
+  | { state: 'known' };
 
-export const openCode = (code: string) => call<OpenResult>({ action: 'open', code, token: getToken() ?? undefined });
-export const register = (code: string, name: string, phone: string) => call<OpenResult>({ action: 'register', code, name, phone, ref: getRef() ?? undefined });
+export const scan = () => call<ScanResult>({ action: 'scan', token: getToken() ?? undefined });
+export const register = (name: string, phone: string) => call<ScanResult>({ action: 'register', name, phone, ref: getRef() ?? undefined });
 export const loadCard = (token: string) => call<{ card: CardView }>({ action: 'card', token }).then((r) => r.card);
 export const pushKey = () => call<{ publicKey: string }>({ action: 'push-key' }).then((r) => r.publicKey);
 export const pushSave = (on: boolean, subscription: unknown) => call({ action: on ? 'push-on' : 'push-off', token: getToken(), subscription });

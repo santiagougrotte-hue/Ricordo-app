@@ -37,7 +37,7 @@ export function App() {
       <main id="main" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/s/:code" element={<ScanPage />} />
+          <Route path="/sello" element={<ScanPage />} />
           <Route path="/t/:token" element={<CardLink />} />
           <Route path="/a/:ref" element={<FriendLink />} />
           {/* Direcciones de la tienda vieja. */}

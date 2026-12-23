@@ -15,6 +15,8 @@ export interface CardView {
   /** Sellos del cartón actual, de 0 a 4. Con 4 se muestra completo hasta el próximo pedido. */
   filled: number;
   message: string;
+  /** Escaneó y falta que Ricordo confirme el pedido. */
+  pending: boolean;
   gifts: PendingGift[];
   friends: number;
   settings: StampSettings;

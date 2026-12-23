@@ -6,7 +6,7 @@ import { whatsappLink } from '../lib/whatsapp';
 import { Logo } from '../components/Logo';
 import { WhatsAppLogo } from '../components/WhatsAppButton';
 import { Card, Friends, Gifts, PushBlock } from './Card';
-import { clearToken, getRef, getToken, loadCard, openCode, register, saveRef, saveToken, type OpenResult } from './api';
+import { clearToken, getRef, getToken, loadCard, register, saveRef, saveToken, scan, type ScanResult } from './api';
 import './tarjeta.css';
 
 function useWhatsapp(text: string) {
@@ -23,11 +23,11 @@ function Shell({ children }: { children: ReactNode }) {
   return <div className="wrap carton-page">{children}</div>;
 }
 
-function CardScreen({ card, fresh, note }: { card: CardView; fresh?: boolean; note?: ReactNode }) {
+function CardScreen({ card, note }: { card: CardView; note?: ReactNode }) {
   return (
     <Shell>
       {note}
-      <Card card={card} fresh={fresh} />
+      <Card card={card} />
       <OrderButton />
       <Gifts card={card} />
       <Friends card={card} />
@@ -66,34 +66,32 @@ export function HomePage() {
   );
 }
 
-/** El QR del pedido: /s/:code */
+/** El QR general de las cajas: /sello */
 export function ScanPage() {
-  const { code = '' } = useParams();
-  const [r, setR] = useState<OpenResult | null>(null);
+  const [r, setR] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const asked = useRef('');
+  const asked = useRef(false);
   useEffect(() => {
     document.title = 'Tu sello · Ricordo';
-    if (asked.current === code) return; // en desarrollo React monta dos veces: el sello se pide una sola
-    asked.current = code;
-    openCode(code).then(setR, (e: Error) => setError(e.message));
-  }, [code]);
-  if (error) return <Problem title="No pudimos poner tu sello"><p>{error}</p></Problem>;
+    if (asked.current) return; // en desarrollo React monta dos veces: el sello se pide una sola
+    asked.current = true;
+    scan().then((x) => { if (x.state === 'new') clearToken(); setR(x); }, (e: Error) => setError(e.message));
+  }, []);
+  if (error) return <Problem title="No pudimos pedir tu sello"><p>{error}</p></Problem>;
   if (!r) return <Loading />;
-  switch (r.state) {
-    case 'invalid': return <Problem title="Este QR no funciona"><p>Puede estar mal impreso. Escribinos y te sumamos el sello nosotros.</p></Problem>;
-    case 'new': return <Join code={code} firstName={r.firstName} onDone={setR} />;
-    case 'used':
-      return r.card
-        ? <CardScreen card={r.card} note={<p className="server-error">Este QR ya se usó en otra tarjeta, así que no sumó un sello.</p>} />
-        : <Problem title="Este QR ya se usó"><p>Cada QR sirve para un solo sello. Si no fuiste vos, escribinos y lo revisamos.</p></Problem>;
-    case 'yours': return <CardScreen card={r.card} note={<p className="muted">Este pedido ya tiene su sello.</p>} />;
-    default: return <CardScreen card={r.card} fresh note={<h1 className="d-l" role="status">¡Sello puesto, {r.card.firstName}!</h1>} />;
-  }
+  if (r.state === 'new') return <Join onDone={setR} />;
+  if (r.state === 'known') return (
+    <Shell>
+      <h1 className="d-l">Ya tenías un cartoncito</h1>
+      <p className="lede">Tu sello quedó pedido. Escribinos y te pasamos el link para verlo en este celular.</p>
+      <OrderButton label="Pedir mi cartoncito" text="Hola Santi! Cambié de celular, ¿me pasás el link de mi cartoncito?" />
+    </Shell>
+  );
+  return <CardScreen card={r.card} note={<h1 className="d-l" role="status">{r.state === 'asked' ? `¡Gracias, ${r.card.firstName}! Pedimos tu sello` : 'Tu sello ya está pedido'}</h1>} />;
 }
 
-function Join({ code, firstName, onDone }: { code: string; firstName: string; onDone: (r: OpenResult) => void }) {
-  const [name, setName] = useState(firstName);
+function Join({ onDone }: { onDone: (r: ScanResult) => void }) {
+  const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +99,7 @@ function Join({ code, firstName, onDone }: { code: string; firstName: string; on
     e.preventDefault();
     setBusy(true); setError(null);
     try {
-      const r = await register(code, name, phone);
+      const r = await register(name, phone);
       if ('token' in r && r.token) saveToken(r.token);
       onDone(r);
     } catch (err) {
@@ -123,7 +121,7 @@ function Join({ code, firstName, onDone }: { code: string; firstName: string; on
           <input id="j-phone" className="input" type="tel" autoComplete="tel-national" inputMode="tel" placeholder="11 4444 5555" required value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={!!error} aria-describedby={error ? 'j-err' : undefined} />
         </div>
         {error && <p className="field-error" id="j-err" role="alert">{error}</p>}
-        <button type="submit" className="btn btn-yema btn-big btn-wide" disabled={busy}>{busy ? 'Poniendo el sello…' : 'Poner mi sello'}</button>
+        <button type="submit" className="btn btn-yema btn-big btn-wide" disabled={busy}>{busy ? 'Pidiendo el sello…' : 'Pedir mi sello'}</button>
         <p className="small muted">Usamos tu celular para guardar tus sellos y escribirte por WhatsApp sobre tus pedidos y regalos. Si querés que lo borremos, avisanos.</p>
       </form>
     </Shell>
