@@ -32,9 +32,7 @@ import { CostosGastosTab, EerrMensualTab, EscenarioLocalTab } from "@/components
 import {
   fARS,
   fNum,
-  saldoCaja,
   saldoCajaAlFecha,
-  ORIGENES_CAJA_REAL,
   calcularEerr,
   calcularFlujoCaja,
   primerDiaMes,
@@ -48,199 +46,15 @@ import {
   saldarComprasHistoricas,
 } from "@/lib/calc-v2";
 import type { EerrLinea, CuentaPorCobrar, CuentaPorPagar } from "@/lib/calc-v2";
+import { CajaTab } from "@/components/caja";
+import { MedioPagoSelector } from "@/components/medio-pago";
+import { normalizarMedio } from "@/lib/medios-pago";
+import type { MedioPago } from "@/lib/types-v2";
 import { useRouter } from "@/lib/nav-context";
 import { ResumenSheetsButton } from "./ResumenSheets";
 
 function nombreCategoria(data: ReturnType<typeof useStoreV2>["data"], id: string | undefined) {
   return data.categorias.find((c) => c.id === id)?.nombre ?? "—";
-}
-
-type TipoEspecialMovimiento = "normal" | "ajuste_saldo" | "aporte_dueno" | "retiro_dueno" | "prestamo_recibido" | "devolucion_prestamo";
-
-// Tipo de movimiento -> dirección de caja fija (ingreso/egreso) cuando la dirección no la elige
-// el usuario — un aporte del dueño siempre es un ingreso, un retiro siempre un egreso, etc. "normal"
-// y "ajuste_saldo" son los únicos que pueden ir en cualquier sentido.
-const DIRECCION_FIJA: Partial<Record<TipoEspecialMovimiento, "ingreso" | "egreso">> = {
-  aporte_dueno: "ingreso",
-  retiro_dueno: "egreso",
-  prestamo_recibido: "ingreso",
-  devolucion_prestamo: "egreso",
-};
-
-const LABEL_TIPO_ESPECIAL: Record<TipoEspecialMovimiento, string> = {
-  normal: "Movimiento normal",
-  ajuste_saldo: "Ajuste de saldo (corrige un saldo mal cargado)",
-  aporte_dueno: "Aporte del dueño",
-  retiro_dueno: "Retiro del dueño",
-  prestamo_recibido: "Préstamo recibido",
-  devolucion_prestamo: "Devolución de préstamo",
-};
-
-const AYUDA_TIPO_ESPECIAL: Partial<Record<TipoEspecialMovimiento, string>> = {
-  ajuste_saldo: "Corrige el saldo de la cuenta pero nunca es una venta ni un gasto: no entra al Estado de Resultados ni afecta la rentabilidad del negocio. Requiere un motivo.",
-  aporte_dueno: "El dueño pone plata en el negocio: aumenta la caja y el patrimonio, pero nunca es una venta ni una ganancia.",
-  retiro_dueno: "El dueño saca plata del negocio: disminuye la caja y el patrimonio, pero nunca es un gasto operativo — no reduce el resultado del negocio.",
-  prestamo_recibido: "Entra plata prestada: aumenta la caja y la deuda, pero no es una venta ni un ingreso del Estado de Resultados.",
-  devolucion_prestamo: "Se devuelve el capital de un préstamo: sale plata de la caja y baja la deuda, pero no es un gasto — solo los intereses, si los hay, se cargan aparte como gasto financiero.",
-};
-
-function CajaTab() {
-  const { data, setData } = useStoreV2();
-  const { toast } = useToast();
-  const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState({
-    fecha: new Date().toLocaleDateString("sv-SE"),
-    tipo: "ingreso" as "ingreso" | "egreso",
-    tipoEspecial: "normal" as TipoEspecialMovimiento,
-    concepto: "",
-    monto: 0,
-    metodo_pago: "",
-  });
-
-  const saldo = saldoCaja(data);
-  const movimientosCaja = useMemo(
-    () =>
-      data.movimientos_financieros
-        .filter((m) => (m.origen_tipo && ORIGENES_CAJA_REAL.includes(m.origen_tipo)) || m.tipo === "transferencia")
-        .sort((a, b) => b.fecha.localeCompare(a.fecha)),
-    [data.movimientos_financieros]
-  );
-
-  const esAjuste = form.tipoEspecial === "ajuste_saldo";
-  const direccionFija = DIRECCION_FIJA[form.tipoEspecial];
-  const tipoEfectivo = direccionFija ?? form.tipo;
-
-  function registrar() {
-    if (!form.concepto.trim() || form.monto <= 0) {
-      toast(esAjuste ? "Completá el motivo del ajuste y un monto mayor a 0" : "Completá el concepto y un monto mayor a 0", "error");
-      return;
-    }
-    setData((d) => ({
-      ...d,
-      movimientos_financieros: [
-        ...d.movimientos_financieros,
-        {
-          id: uid("MOVF"),
-          fecha: form.fecha,
-          tipo: tipoEfectivo,
-          concepto: form.concepto,
-          monto: form.monto,
-          metodo_pago: form.metodo_pago || undefined,
-          origen_tipo: form.tipoEspecial === "normal" ? "caja_manual" : form.tipoEspecial,
-          estado: "confirmado",
-        },
-      ],
-    }));
-    toast(`${LABEL_TIPO_ESPECIAL[form.tipoEspecial]} registrado`);
-    setModalOpen(false);
-    setForm({ fecha: new Date().toLocaleDateString("sv-SE"), tipo: "ingreso", tipoEspecial: "normal", concepto: "", monto: 0, metodo_pago: "" });
-  }
-
-  function eliminar(id: string) {
-    setData((d) => ({ ...d, movimientos_financieros: d.movimientos_financieros.filter((m) => m.id !== id) }));
-    toast("Movimiento eliminado");
-  }
-
-  return (
-    <div>
-      <StatGrid>
-        <KpiCard label="Saldo de caja actual" value={fARS(saldo)} color={saldo >= 0 ? "green" : "red"} />
-      </StatGrid>
-      <div className="mb-4 flex justify-end">
-        <Button onClick={() => setModalOpen(true)}>+ Movimiento de caja</Button>
-      </div>
-      <Card>
-        {movimientosCaja.length === 0 ? (
-          <EmptyState text="No hay movimientos de caja." />
-        ) : (
-          <TableWrap>
-            <table className="w-full">
-              <thead>
-                <tr>
-                  <Th>Fecha</Th>
-                  <Th>Tipo</Th>
-                  <Th>Concepto</Th>
-                  <Th>Monto</Th>
-                  <Th>Método</Th>
-                  <Th></Th>
-                </tr>
-              </thead>
-              <tbody>
-                {movimientosCaja.slice(0, 200).map((m) => (
-                  <TrHover key={m.id}>
-                    <Td>{m.fecha}</Td>
-                    <Td>
-                      <div className="flex flex-wrap gap-1">
-                        <Badge color={m.tipo === "ingreso" ? "green" : m.tipo === "egreso" ? "red" : "blue"}>{m.tipo}</Badge>
-                        {m.origen_tipo && m.origen_tipo !== "caja_manual" && m.origen_tipo in LABEL_TIPO_ESPECIAL && (
-                          <Badge color="orange">{LABEL_TIPO_ESPECIAL[m.origen_tipo as TipoEspecialMovimiento]}</Badge>
-                        )}
-                      </div>
-                    </Td>
-                    <Td main>{m.concepto}</Td>
-                    <Td className={m.tipo === "egreso" ? "text-red" : "text-green"}>{fARS(m.monto)}</Td>
-                    <Td>{m.metodo_pago ?? "—"}</Td>
-                    <Td>
-                      <Button size="sm" variant="danger" onClick={() => eliminar(m.id)}>
-                        Eliminar
-                      </Button>
-                    </Td>
-                  </TrHover>
-                ))}
-              </tbody>
-            </table>
-          </TableWrap>
-        )}
-      </Card>
-
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="Nuevo movimiento de caja"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={registrar}>Registrar</Button>
-          </>
-        }
-      >
-        <FormGrid>
-          <Field label="Fecha">
-            <Input type="date" value={form.fecha} onChange={(e) => setForm({ ...form, fecha: e.target.value })} />
-          </Field>
-          {!direccionFija && (
-            <Field label="Tipo">
-              <Select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as "ingreso" | "egreso" })}>
-                <option value="ingreso">Ingreso</option>
-                <option value="egreso">Egreso</option>
-              </Select>
-            </Field>
-          )}
-          <Field label="Tipo de movimiento" full={!!direccionFija}>
-            <Select value={form.tipoEspecial} onChange={(e) => setForm({ ...form, tipoEspecial: e.target.value as TipoEspecialMovimiento })}>
-              {Object.entries(LABEL_TIPO_ESPECIAL).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-            {AYUDA_TIPO_ESPECIAL[form.tipoEspecial] && <p className="mt-1.5 text-[12px] text-text3">{AYUDA_TIPO_ESPECIAL[form.tipoEspecial]}</p>}
-          </Field>
-          <Field label={esAjuste ? "Motivo del ajuste (obligatorio)" : "Concepto"} full>
-            <Input value={form.concepto} onChange={(e) => setForm({ ...form, concepto: e.target.value })} />
-          </Field>
-          <Field label="Monto">
-            <Input type="number" value={form.monto} onChange={(e) => setForm({ ...form, monto: Number(e.target.value) })} />
-          </Field>
-          <Field label="Método de pago">
-            <Input value={form.metodo_pago} onChange={(e) => setForm({ ...form, metodo_pago: e.target.value })} />
-          </Field>
-        </FormGrid>
-      </Modal>
-    </div>
-  );
 }
 
 function IngresosEgresosTab() {
@@ -352,6 +166,7 @@ function GastosTab() {
     concepto: "",
     monto: 0,
     fecha: new Date().toLocaleDateString("sv-SE"),
+    medio: null as MedioPago | null,
   });
 
   const gastos = useMemo(() => {
@@ -366,6 +181,11 @@ function GastosTab() {
       toast("Completá el concepto y un monto mayor a 0", "error");
       return;
     }
+    if (!form.medio) {
+      toast("Elegí si lo pagaste en efectivo o por transferencia", "error");
+      return;
+    }
+    const medio = form.medio;
     const nombreCat = PREFIJOS_GASTO[form.grupo](form.subcategoria || "General");
     setData((d) => {
       let categorias = d.categorias;
@@ -379,13 +199,13 @@ function GastosTab() {
         categorias,
         movimientos_financieros: [
           ...d.movimientos_financieros,
-          { id: uid("MOVF"), fecha: form.fecha, tipo: "egreso", categoria_id: categoria.id, concepto: form.concepto, monto: form.monto, estado: "confirmado" },
+          { id: uid("MOVF"), fecha: form.fecha, tipo: "egreso", categoria_id: categoria.id, concepto: form.concepto, monto: form.monto, metodo_pago: medio, origen_tipo: "gasto_caja", estado: "confirmado" },
         ],
       };
     });
     toast("Gasto registrado");
     setModalOpen(false);
-    setForm({ grupo: "Costo Fijo", subcategoria: "", concepto: "", monto: 0, fecha: new Date().toLocaleDateString("sv-SE") });
+    setForm({ grupo: "Costo Fijo", subcategoria: "", concepto: "", monto: 0, fecha: new Date().toLocaleDateString("sv-SE"), medio: null });
   }
 
   return (
@@ -466,6 +286,9 @@ function GastosTab() {
           </Field>
           <Field label="Fecha">
             <Input type="date" value={form.fecha} onChange={(e) => setForm({ ...form, fecha: e.target.value })} />
+          </Field>
+          <Field label="Lo pagaste con">
+            <MedioPagoSelector valor={form.medio} onChange={(m) => setForm({ ...form, medio: m })} />
           </Field>
         </FormGrid>
       </Modal>
@@ -854,7 +677,7 @@ function CuentasPorCobrarTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [cobrando, setCobrando] = useState<CuentaPorCobrar | null>(null);
-  const [form, setForm] = useState({ fecha: hoyIso(), monto: 0, metodo_pago: "" });
+  const [form, setForm] = useState({ fecha: hoyIso(), monto: 0, metodo_pago: null as MedioPago | null });
   const [saldarAbierto, setSaldarAbierto] = useState(false);
   const [corteSaldar, setCorteSaldar] = useState(data.configuracion.fecha_saldo_inicial_caja || "2026-09-01");
   const [excluidos, setExcluidos] = useState<Set<string>>(new Set());
@@ -891,13 +714,17 @@ function CuentasPorCobrarTab() {
 
   function abrirCobro(c: CuentaPorCobrar) {
     setCobrando(c);
-    setForm({ fecha: hoyIso(), monto: c.saldo, metodo_pago: "" });
+    setForm({ fecha: hoyIso(), monto: c.saldo, metodo_pago: normalizarMedio(data.pedidos.find((p) => p.id === c.pedido_id)?.metodo_pago) });
   }
 
   function registrarCobro() {
     if (!cobrando) return;
     if (form.monto <= 0) {
       toast("El monto tiene que ser mayor a 0", "error");
+      return;
+    }
+    if (!form.metodo_pago) {
+      toast("Elegí si se cobró en efectivo o por transferencia", "error");
       return;
     }
     if (form.monto > cobrando.saldo) {
@@ -1008,8 +835,8 @@ function CuentasPorCobrarTab() {
             <Field label="Monto cobrado">
               <Input type="number" value={form.monto} onChange={(e) => setForm({ ...form, monto: Number(e.target.value) })} />
             </Field>
-            <Field label="Método de pago">
-              <Input value={form.metodo_pago} onChange={(e) => setForm({ ...form, metodo_pago: e.target.value })} />
+            <Field label="Efectivo o transferencia">
+              <MedioPagoSelector valor={form.metodo_pago} onChange={(m) => setForm({ ...form, metodo_pago: m })} />
             </Field>
           </FormGrid>
         )}
@@ -1078,7 +905,7 @@ function CuentasPorPagarTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [pagando, setPagando] = useState<CuentaPorPagar | null>(null);
-  const [form, setForm] = useState({ fecha: hoyIso(), monto: 0, metodo_pago: "" });
+  const [form, setForm] = useState({ fecha: hoyIso(), monto: 0, metodo_pago: null as MedioPago | null });
   const [saldarAbierto, setSaldarAbierto] = useState(false);
   const [corteSaldar, setCorteSaldar] = useState(data.configuracion.fecha_saldo_inicial_caja || "2026-09-01");
   const [excluidos, setExcluidos] = useState<Set<string>>(new Set());
@@ -1115,13 +942,17 @@ function CuentasPorPagarTab() {
 
   function abrirPago(c: CuentaPorPagar) {
     setPagando(c);
-    setForm({ fecha: hoyIso(), monto: c.saldo, metodo_pago: "" });
+    setForm({ fecha: hoyIso(), monto: c.saldo, metodo_pago: normalizarMedio(data.compras.find((x) => x.id === c.compra_id)?.metodo_pago) });
   }
 
   function registrarPago() {
     if (!pagando) return;
     if (form.monto <= 0) {
       toast("El monto tiene que ser mayor a 0", "error");
+      return;
+    }
+    if (!form.metodo_pago) {
+      toast("Elegí si se pagó en efectivo o por transferencia", "error");
       return;
     }
     if (form.monto > pagando.saldo) {
@@ -1231,8 +1062,8 @@ function CuentasPorPagarTab() {
             <Field label="Monto pagado">
               <Input type="number" value={form.monto} onChange={(e) => setForm({ ...form, monto: Number(e.target.value) })} />
             </Field>
-            <Field label="Método de pago">
-              <Input value={form.metodo_pago} onChange={(e) => setForm({ ...form, metodo_pago: e.target.value })} />
+            <Field label="Efectivo o transferencia">
+              <MedioPagoSelector valor={form.metodo_pago} onChange={(m) => setForm({ ...form, metodo_pago: m })} />
             </Field>
           </FormGrid>
         )}

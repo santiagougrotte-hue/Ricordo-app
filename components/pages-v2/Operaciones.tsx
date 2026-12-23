@@ -2,6 +2,9 @@
 
 import React, { useMemo, useState } from "react";
 import { X } from "lucide-react";
+import { MedioPagoEtiqueta, MedioPagoSelector } from "@/components/medio-pago";
+import { MEDIOS } from "@/lib/medios-pago";
+import type { MedioPago } from "@/lib/types-v2";
 import { useStoreV2 } from "@/lib/store-v2";
 import { useRouter } from "@/lib/nav-context";
 import { PlanificacionTab } from "@/components/planificacion";
@@ -68,7 +71,7 @@ function ComprasTab() {
     fecha: new Date().toLocaleDateString("sv-SE"),
     descripcion: "",
     estado_pago: "pagado" as EstadoPagoCompra,
-    metodo_pago: "",
+    metodo_pago: null as MedioPago | null,
     notas: "",
     items: [itemCompraVacio()],
   });
@@ -96,6 +99,10 @@ function ComprasTab() {
     const itemsValidos = form.items.filter((i) => i.insumo_id && i.cantidad > 0);
     if (itemsValidos.length === 0) {
       toast("Agregá al menos un insumo", "error");
+      return;
+    }
+    if (form.estado_pago === "pagado" && !form.metodo_pago) {
+      toast("Elegí si la pagaste en efectivo o por transferencia", "error");
       return;
     }
     const compraId = uid("COM");
@@ -140,7 +147,7 @@ function ComprasTab() {
     ].filter(Boolean);
     toast(avisos.length > 0 ? `Compra registrada · ${avisos.join(" · ")}` : "Compra registrada");
     setModalOpen(false);
-    setForm({ proveedor_id: "", fecha: new Date().toLocaleDateString("sv-SE"), descripcion: "", estado_pago: "pagado", metodo_pago: "", notas: "", items: [itemCompraVacio()] });
+    setForm({ proveedor_id: "", fecha: new Date().toLocaleDateString("sv-SE"), descripcion: "", estado_pago: "pagado", metodo_pago: null, notas: "", items: [itemCompraVacio()] });
   }
 
   function deshacerHistorico(compraId: string) {
@@ -154,19 +161,19 @@ function ComprasTab() {
     toast("Compra eliminada");
   }
 
-  function marcarPagada(compraId: string) {
+  function marcarPagada(compraId: string, medio: MedioPago) {
     setData((d) => {
       const compra = d.compras.find((c) => c.id === compraId);
       if (!compra) return d;
       const yaTieneMov = d.movimientos_financieros.some((m) => m.origen_tipo === "compra_pago" && m.origen_id === compraId);
       return {
         ...d,
-        compras: d.compras.map((c) => (c.id === compraId ? { ...c, estado_pago: "pagado" } : c)),
+        compras: d.compras.map((c) => (c.id === compraId ? { ...c, estado_pago: "pagado", metodo_pago: medio } : c)),
         movimientos_financieros: yaTieneMov
           ? d.movimientos_financieros
           : [
               ...d.movimientos_financieros,
-              { id: uid("MOVF"), fecha: new Date().toLocaleDateString("sv-SE"), tipo: "egreso" as const, concepto: `Compra ${compraId}`, monto: compra.total, origen_tipo: "compra_pago", origen_id: compraId, estado: "confirmado" as const },
+              { id: uid("MOVF"), fecha: new Date().toLocaleDateString("sv-SE"), tipo: "egreso" as const, concepto: `Compra ${compraId}`, monto: compra.total, metodo_pago: medio, origen_tipo: "compra_pago", origen_id: compraId, estado: "confirmado" as const },
             ],
       };
     });
@@ -222,10 +229,23 @@ function ComprasTab() {
                               ) : (
                                 <>
                                   <Badge color={c.estado_pago === "pagado" ? "green" : "orange"}>{c.estado_pago}</Badge>
+                                  {c.estado_pago === "pagado" && c.metodo_pago && (
+                                    <span className="text-[12px]">
+                                      <MedioPagoEtiqueta metodo={c.metodo_pago} />
+                                    </span>
+                                  )}
                                   {c.estado_pago === "pendiente" && (
-                                    <Button size="sm" onClick={() => marcarPagada(c.id)}>
-                                      Marcar pagada
-                                    </Button>
+                                    <Select
+                                      aria-label="Marcar pagada con"
+                                      value=""
+                                      onChange={(e) => e.target.value && marcarPagada(c.id, e.target.value as MedioPago)}
+                                      style={{ width: 150, padding: "4px 8px" }}
+                                    >
+                                      <option value="">Marcar pagada…</option>
+                                      {MEDIOS.map((m) => (
+                                        <option key={m}>{m}</option>
+                                      ))}
+                                    </Select>
                                   )}
                                 </>
                               )}
@@ -288,8 +308,8 @@ function ComprasTab() {
               <option value="pendiente">Pendiente</option>
             </Select>
           </Field>
-          <Field label="Método de pago">
-            <Input value={form.metodo_pago} onChange={(e) => setForm({ ...form, metodo_pago: e.target.value })} />
+          <Field label={form.estado_pago === "pagado" ? "La pagaste con" : "La vas a pagar con (opcional)"}>
+            <MedioPagoSelector valor={form.metodo_pago} onChange={(m) => setForm({ ...form, metodo_pago: m })} />
           </Field>
           <Field label="Notas" full>
             <Textarea rows={2} value={form.notas} onChange={(e) => setForm({ ...form, notas: e.target.value })} />

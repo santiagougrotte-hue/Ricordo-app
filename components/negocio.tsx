@@ -21,6 +21,8 @@ import {
   calcularEscenario,
   claveMesN,
   configNegocio,
+  conPagoFijo,
+  sinPagoFijo,
   conNegocio,
   costosFijosMensuales,
   deudaConSanti,
@@ -31,7 +33,8 @@ import {
 import { calcularEquilibrioMes } from "@/lib/tablero";
 import { ventasPorGustoRef } from "@/lib/planificacion";
 import { aplicarCotizacion, buscarCotizacion, cotizacionVencida, enPesos, hayCostosEnDolares, NOMBRE_DOLAR } from "@/lib/dolar";
-import type { ConfigNegocio, ItemCostoFijo, TipoDolar } from "@/lib/types-v2";
+import { MEDIOS } from "@/lib/medios-pago";
+import type { ConfigNegocio, ItemCostoFijo, MedioPago, TipoDolar } from "@/lib/types-v2";
 
 const hoyIso = () => new Date().toLocaleDateString("sv-SE");
 
@@ -215,30 +218,35 @@ function CostosFijos() {
                   <td className="px-2 py-2 text-center">
                     {esAmortizacion || c.monto_casa === 0 ? (
                       <span className="text-[11.5px] text-text3">—</span>
-                    ) : (
-                      <button
-                        aria-pressed={!!pagado}
-                        aria-label={pagado ? `Marcar ${c.nombre} como no pagado` : `Marcar ${c.nombre} como pagado`}
-                        onClick={() =>
-                          set((x) => {
-                            const pagos = { ...x.pagos_costos_fijos };
-                            if (pagos[`${clave}:${c.id}`]) delete pagos[`${clave}:${c.id}`];
-                            else pagos[`${clave}:${c.id}`] = hoyIso();
-                            return { ...x, pagos_costos_fijos: pagos };
-                          })
-                        }
-                        className={`inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border px-2 text-[11.5px] ${
-                          pagado ? "border-green/40 bg-green-dim text-green" : "border-border text-text3 hover:text-text"
-                        }`}
+                    ) : !pagado ? (
+                      <Select
+                        aria-label={`Pagar ${c.nombre} con`}
+                        value=""
+                        onChange={(e) => {
+                          const medio = e.target.value as MedioPago;
+                          if (medio) set((x) => conPagoFijo(x, `${clave}:${c.id}`, hoyIso(), { medio, monto: c.monto_casa, nombre: c.nombre }));
+                        }}
+                        style={{ width: 128 }}
                       >
-                        {pagado ? (
-                          <>
-                            <Check className="h-3.5 w-3.5" /> {fFechaCorta(pagado).slice(0, 5)}
-                          </>
-                        ) : (
-                          "Pagar"
+                        <option value="">Pagar con…</option>
+                        {MEDIOS.map((m) => (
+                          <option key={m}>{m}</option>
+                        ))}
+                      </Select>
+                    ) : (
+                      <>
+                        <button
+                          aria-label={`Marcar ${c.nombre} como no pagado`}
+                          title="Tocá para deshacer"
+                          onClick={() => set((x) => sinPagoFijo(x, `${clave}:${c.id}`))}
+                          className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-green/40 bg-green-dim px-2 text-[11.5px] text-green"
+                        >
+                          <Check className="h-3.5 w-3.5" /> {fFechaCorta(pagado).slice(0, 5)}
+                        </button>
+                        {n.pagos_costos_fijos_detalle?.[`${clave}:${c.id}`] && (
+                          <div className="mt-1 text-[11.5px] text-text3">{n.pagos_costos_fijos_detalle[`${clave}:${c.id}`].medio}</div>
                         )}
-                      </button>
+                      </>
                     )}
                   </td>
                   <td className="py-2 pl-2 text-right">
@@ -285,12 +293,12 @@ function Gastos() {
   const { mes, anio } = usePeriod();
   const { toast } = useToast();
   const n = configNegocio(data);
-  const [form, setForm] = useState({ fecha: hoyIso(), concepto: "", categoria: "Nafta y envíos", monto: "" as number | "", con: "caja" as "caja" | "bolsillo" });
+  const [form, setForm] = useState({ fecha: hoyIso(), concepto: "", categoria: "Nafta y envíos", monto: "" as number | "", con: "" as "" | MedioPago | "bolsillo" });
   const set = (cambio: (x: ConfigNegocio) => ConfigNegocio) => setData((d) => conNegocio(d, cambio));
   const delMes = n.gastos.filter((g) => g.fecha.startsWith(claveMesN(mes, anio))).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const deuda = deudaConSanti(data);
   const promedio = promedioGastos(data, hoyIso());
-  const valido = form.concepto.trim() && typeof form.monto === "number" && form.monto > 0;
+  const valido = form.concepto.trim() && typeof form.monto === "number" && form.monto > 0 && form.con !== "";
 
   return (
     <Bloque titulo="Gastos" bajada="Lo que no es costo fijo ni compra de insumos: nafta, arreglos, una máquina. Se cargan uno por uno cuando pasan.">
@@ -323,8 +331,10 @@ function Gastos() {
         </label>
         <label>
           <span className="mb-1.5 block text-[12px] text-text2">Lo pagué con</span>
-          <Select value={form.con} onChange={(e) => setForm({ ...form, con: e.target.value as "caja" | "bolsillo" })}>
-            <option value="caja">La caja del negocio</option>
+          <Select value={form.con} onChange={(e) => setForm({ ...form, con: e.target.value as typeof form.con })}>
+            <option value="">Elegí…</option>
+            <option value="Efectivo">Efectivo del negocio</option>
+            <option value="Transferencia">Mercado Pago del negocio</option>
             <option value="bolsillo">Mi bolsillo</option>
           </Select>
         </label>
@@ -334,13 +344,13 @@ function Gastos() {
               ? "Maquinaria no es gasto del mes: se descuenta del fondo de reinversión."
               : form.con === "bolsillo"
                 ? "El negocio te lo debe hasta que marques que te lo devolviste."
-                : "Entra al resultado del mes."}
+                : "Entra al resultado del mes y se descuenta de esa caja."}
           </p>
           <Button
             disabled={!valido}
             onClick={() => {
               if (!valido) return;
-              set((x) => ({ ...x, gastos: [...x.gastos, { id: uid("GAS"), fecha: form.fecha, concepto: form.concepto.trim(), categoria: form.categoria, monto: form.monto as number, con: form.con }] }));
+              set((x) => ({ ...x, gastos: [...x.gastos, { id: uid("GAS"), fecha: form.fecha, concepto: form.concepto.trim(), categoria: form.categoria, monto: form.monto as number, ...(form.con === "bolsillo" ? { con: "bolsillo" as const } : { con: "caja" as const, medio: form.con as MedioPago }) }] }));
               setForm({ ...form, concepto: "", monto: "" });
               toast("Gasto cargado");
             }}
@@ -367,19 +377,37 @@ function Gastos() {
                   <span className="block truncate text-text">{g.concepto}</span>
                   <span className="text-[12px] text-text3">
                     {fFechaCorta(g.fecha)}, {g.categoria}
+                    {g.con === "caja" && g.medio && `, ${g.medio.toLowerCase()}`}
                     {g.con === "bolsillo" && (g.reintegrado_el ? `, te lo devolviste el ${fFechaCorta(g.reintegrado_el)}` : ", de tu bolsillo")}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   <span className="font-semibold text-text [font-variant-numeric:tabular-nums]">{fARS(g.monto)}</span>
-                  {g.con === "bolsillo" && (
+                  {g.con === "bolsillo" && g.reintegrado_el && (
                     <Button
-                      variant={g.reintegrado_el ? "ghost" : "green"}
+                      variant="ghost"
                       size="sm"
-                      onClick={() => set((x) => ({ ...x, gastos: x.gastos.map((y) => (y.id === g.id ? { ...y, reintegrado_el: y.reintegrado_el ? undefined : hoyIso() } : y)) }))}
+                      aria-label="Deshacer la devolución"
+                      onClick={() => set((x) => ({ ...x, gastos: x.gastos.map((y) => (y.id === g.id ? { ...y, reintegrado_el: undefined, medio: undefined } : y)) }))}
                     >
-                      {g.reintegrado_el ? <Undo2 className="h-3.5 w-3.5" /> : "Me lo devolví"}
+                      <Undo2 className="h-3.5 w-3.5" />
                     </Button>
+                  )}
+                  {g.con === "bolsillo" && !g.reintegrado_el && (
+                    <Select
+                      aria-label={`Me devolví ${g.concepto} con`}
+                      value=""
+                      onChange={(e) => {
+                        const medio = e.target.value as MedioPago;
+                        if (medio) set((x) => ({ ...x, gastos: x.gastos.map((y) => (y.id === g.id ? { ...y, reintegrado_el: hoyIso(), medio } : y)) }));
+                      }}
+                      style={{ width: 150 }}
+                    >
+                      <option value="">Me lo devolví…</option>
+                      {MEDIOS.map((m) => (
+                        <option key={m}>{m}</option>
+                      ))}
+                    </Select>
                   )}
                   <button
                     aria-label={`Borrar ${g.concepto}`}

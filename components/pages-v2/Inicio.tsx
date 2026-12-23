@@ -2,6 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import { ShoppingCart, PackagePlus, Factory, Truck } from "lucide-react";
+import { MedioPagoSelector } from "@/components/medio-pago";
+import type { MedioPago } from "@/lib/types-v2";
 import { useStoreV2 } from "@/lib/store-v2";
 import { useRouter } from "@/lib/nav-context";
 import { useToast } from "@/lib/toast";
@@ -15,6 +17,7 @@ import { Modal } from "@/components/Modal";
 import { Bloque, SeguimientoMes, CompraJueves, PlataPanel, MargenesPanel, Simulador } from "@/components/tablero";
 import {
   saldoCaja,
+  cajasPorMedio,
   itemsSinCostoDeterminado,
   fARS,
   fNum,
@@ -86,13 +89,18 @@ export function Inicio() {
   const router = useRouter();
   const { mes, anio } = usePeriod();
   const [viajeModalOpen, setViajeModalOpen] = useState(false);
-  const [viajeForm, setViajeForm] = useState({ monto: 0, fecha: new Date().toLocaleDateString("sv-SE"), nota: "" });
+  const [viajeForm, setViajeForm] = useState({ monto: 0, fecha: new Date().toLocaleDateString("sv-SE"), nota: "", medio: null as MedioPago | null });
 
   function guardarViaje() {
     if (viajeForm.monto <= 0) {
       toast("Ingresá un monto mayor a 0", "error");
       return;
     }
+    if (!viajeForm.medio) {
+      toast("Elegí si lo pagaste en efectivo o por transferencia", "error");
+      return;
+    }
+    const medio = viajeForm.medio;
     setData((d) => {
       let categorias = d.categorias;
       let categoria = categorias.find((c) => c.ambito === "financiero" && c.nombre === CATEGORIA_VIAJE_DE_COMPRA);
@@ -112,6 +120,8 @@ export function Inicio() {
             categoria_id: categoria.id,
             concepto: viajeForm.nota.trim() || "Viaje de compra",
             monto: viajeForm.monto,
+            metodo_pago: medio,
+            origen_tipo: "gasto_caja",
             estado: "confirmado",
           },
         ],
@@ -119,7 +129,7 @@ export function Inicio() {
     });
     toast("Viaje registrado");
     setViajeModalOpen(false);
-    setViajeForm({ monto: 0, fecha: new Date().toLocaleDateString("sv-SE"), nota: "" });
+    setViajeForm({ monto: 0, fecha: new Date().toLocaleDateString("sv-SE"), nota: "", medio: null as MedioPago | null });
   }
 
   const hoy = useMemo(() => new Date().toLocaleDateString("sv-SE"), []);
@@ -139,6 +149,7 @@ export function Inicio() {
   const ranking = useMemo(() => rankingProductos(data, sumarDias(hoy, -90), hoy), [data, hoy]);
   const resumen = useMemo(() => generarResumenInteligente(data, mes, anio), [data, mes, anio]);
   const caja = useMemo(() => saldoCaja(data), [data]);
+  const cajas = useMemo(() => cajasPorMedio(data), [data]);
   const fondos = useMemo(() => estadoFondos(data, mes, anio), [data, mes, anio]);
   const porSeparar = useMemo(() => sugerenciasPendientes(data, hoy), [data, hoy]);
 
@@ -223,6 +234,9 @@ export function Inicio() {
           <Field label="Nota" full>
             <Input value={viajeForm.nota} onChange={(e) => setViajeForm({ ...viajeForm, nota: e.target.value })} placeholder="Ej.: Compra de insumos en Berazategui" />
           </Field>
+          <Field label="Lo pagaste con">
+            <MedioPagoSelector valor={viajeForm.medio} onChange={(m) => setViajeForm({ ...viajeForm, medio: m })} />
+          </Field>
         </FormGrid>
       </Modal>
 
@@ -253,6 +267,7 @@ export function Inicio() {
         <CompraJueves plan={compra} onAjustar={() => router.go("operaciones", "planificacion")} />
         <PlataPanel
           caja={caja}
+          cajas={cajas}
           disponibleReposicion={fondo.disponible_total}
           reinversion={fondos.reinversion.saldo}
           seguridad={fondos.seguridad.saldo}

@@ -6,7 +6,7 @@
 //   resultado neto = lo que quedó para tu sueldo − sueldo objetivo
 // (equivale a: margen después de la mano de obra − fijos − la parte fija del sueldo).
 
-import type { RicordoDataV2, ConfigNegocio, GastoAnotado } from "./types-v2";
+import type { RicordoDataV2, ConfigNegocio, GastoAnotado, MedioPago } from "./types-v2";
 import { calcularEerr, primerDiaMes, ultimoDiaMes } from "./calc-v2";
 
 export const CATEGORIAS_GASTO = [
@@ -187,6 +187,23 @@ export function estadoCostosFijosMes(data: RicordoDataV2, mes: number, anio: num
     saldo_cuenta: n.saldo_cuenta_costos_fijos,
     alcanza: n.saldo_cuenta_costos_fijos >= falta,
   };
+}
+
+/** Marca un costo fijo como pagado y guarda con qué y cuánto (el monto del costo puede cambiar después). */
+export function conPagoFijo(n: ConfigNegocio, clave: string, fecha: string, detalle: { medio: MedioPago; monto: number; nombre: string }): ConfigNegocio {
+  return {
+    ...n,
+    pagos_costos_fijos: { ...n.pagos_costos_fijos, [clave]: fecha },
+    pagos_costos_fijos_detalle: { ...n.pagos_costos_fijos_detalle, [clave]: detalle },
+  };
+}
+
+export function sinPagoFijo(n: ConfigNegocio, clave: string): ConfigNegocio {
+  const pagos = { ...n.pagos_costos_fijos };
+  const detalle = { ...n.pagos_costos_fijos_detalle };
+  delete pagos[clave];
+  delete detalle[clave];
+  return { ...n, pagos_costos_fijos: pagos, pagos_costos_fijos_detalle: detalle };
 }
 
 /** Lo que el negocio te debe por gastos que pagaste de tu bolsillo y todavía no te devolviste. */

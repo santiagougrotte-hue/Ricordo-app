@@ -2,6 +2,9 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
+import { MedioPagoEtiqueta, MedioPagoSelector } from "@/components/medio-pago";
+import { normalizarMedio } from "@/lib/medios-pago";
+import type { MedioPago } from "@/lib/types-v2";
 import { useStoreV2 } from "@/lib/store-v2";
 import { useRouter } from "@/lib/nav-context";
 import { usePeriod } from "@/lib/period";
@@ -318,7 +321,7 @@ export function crearPedidoDesdeWeb(data: RicordoDataV2, pedidoWeb: PedidoWeb): 
           tipo: "ingreso",
           concepto: `Cobro pedido ${pedidoId} (web)`,
           monto: pedidoWeb.total,
-          metodo_pago: pedidoWeb.metodo_pago,
+          metodo_pago: normalizarMedio(pedidoWeb.metodo_pago) ?? pedidoWeb.metodo_pago,
           origen_tipo: "venta_pedido",
           origen_id: pedidoId,
           estado: "confirmado",
@@ -590,6 +593,18 @@ function PedidosTab() {
     toast(`Estado → ${estado}`);
   }
 
+  // Con qué se cobró cada pedido (puede ser parte en efectivo y parte por transferencia).
+  const mediosPorPedido = useMemo(() => {
+    const out = new Map<string, MedioPago[]>();
+    for (const m of data.movimientos_financieros) {
+      const medio = m.origen_tipo === "venta_pedido" ? normalizarMedio(m.metodo_pago) : null;
+      if (!medio || !m.origen_id) continue;
+      const lista = out.get(m.origen_id) ?? [];
+      if (!lista.includes(medio)) out.set(m.origen_id, [...lista, medio]);
+    }
+    return out;
+  }, [data.movimientos_financieros]);
+
   const paraSellos = useMemo(() => pedidosParaSellos(data, new Date().toLocaleDateString("sv-SE")), [data]);
 
   function deshacerHistorico(pedido: Pedido) {
@@ -685,7 +700,14 @@ function PedidosTab() {
                         </Button>
                       </>
                     ) : (
-                      <Badge color={COBRO_COLOR[estadoCobroPedido(data, p)]}>{estadoCobroPedido(data, p)}</Badge>
+                      <>
+                        <Badge color={COBRO_COLOR[estadoCobroPedido(data, p)]}>{estadoCobroPedido(data, p)}</Badge>
+                        {(mediosPorPedido.get(p.id) ?? []).map((m) => (
+                          <span key={m} className="text-[12px]">
+                            <MedioPagoEtiqueta metodo={m} />
+                          </span>
+                        ))}
+                      </>
                     )}
                     <Select value={p.estado} onChange={(e) => cambiarEstado(p, e.target.value as EstadoPedido)} style={{ width: 130, padding: "4px 8px" }}>
                       {ESTADOS.map((e) => (
@@ -778,8 +800,8 @@ function PedidosTab() {
               ))}
             </Select>
           </Field>
-          <Field label="Método de pago">
-            <Input value={form.metodo_pago} onChange={(e) => setForm({ ...form, metodo_pago: e.target.value })} />
+          <Field label="Cómo paga">
+            <MedioPagoSelector valor={normalizarMedio(form.metodo_pago)} onChange={(m) => setForm({ ...form, metodo_pago: m })} />
           </Field>
           <Field label="Zona de entrega">
             <Select value={form.zona} onChange={(e) => setForm({ ...form, zona: e.target.value as ZonaEntrega | "" })}>

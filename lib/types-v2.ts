@@ -13,6 +13,21 @@ export type EstadoPedido = "Confirmado" | "Produccion" | "Entregado" | "Cancelad
 export type TipoInsumo = "ingrediente" | "packaging";
 export type EtapaReceta = "masa" | "relleno" | "salsa" | "terminacion" | "armado" | "packaging";
 export type TipoInventarioMovimiento = "compra" | "produccion" | "consumo" | "venta" | "conteo" | "ajuste" | "merma";
+/** Con qué se cobra o se paga. "Transferencia" es Mercado Pago (transferencia, QR, tarjeta). */
+export type MedioPago = "Efectivo" | "Transferencia";
+
+/** Santi contó la plata de verdad: cada caja arranca de acá. */
+export interface ConteoCaja {
+  id: string;
+  fecha: string;
+  /** Fecha y hora exactas, para ordenar dos conteos del mismo día. */
+  hecho_el: string;
+  efectivo: number;
+  transferencia: number;
+  /** Movimientos de ese mismo día que ya estaban cargados al contar (no se vuelven a sumar). */
+  ya_incluidos: string[];
+}
+
 export type TipoMovimientoFinanciero = "ingreso" | "egreso" | "transferencia";
 export type EstadoMovimientoFinanciero = "confirmado" | "pendiente";
 export type OperacionAjusteReceta = "sumar" | "restar" | "reemplazar";
@@ -433,6 +448,8 @@ export interface Configuracion {
    * suma todo el historial como antes (comportamiento previo a este campo). */
   fecha_saldo_inicial_caja: string | null;
   efectivo_en_mano: number;
+  /** Conteos de la plata real, en efectivo y en Mercado Pago (Finanzas → Tesorería → Caja). */
+  conteos_caja?: ConteoCaja[];
   /** `id` de pedido_item confirmados en la conciliación de Caja como intencionalmente sin cobrar. */
   conciliacion_ignorados: string[];
   apariencia: ConfiguracionApariencia;
@@ -478,6 +495,8 @@ export interface GastoAnotado {
   /** "bolsillo": lo pagaste vos y el negocio te lo debe hasta `reintegrado_el`. */
   con: "caja" | "bolsillo";
   reintegrado_el?: string;
+  /** Con qué salió la plata del negocio. Sin cargar (gastos viejos) = no se descuenta de la caja. */
+  medio?: MedioPago;
 }
 
 export interface FichaCosteo {
@@ -499,6 +518,8 @@ export interface ConfigNegocio {
   costos_fijos: ItemCostoFijo[];
   /** "AAAA-MM:itemId" → fecha en que se pagó ese costo fijo ese mes. */
   pagos_costos_fijos: Record<string, string>;
+  /** Misma clave: con qué se pagó, cuánto y qué era, tal como estaba ese día. */
+  pagos_costos_fijos_detalle?: Record<string, { medio: MedioPago; monto: number; nombre: string }>;
   gastos: GastoAnotado[];
   /** Con qué dólar se pasan a pesos los costos en US$ (por defecto, tarjeta) y la última cotización. */
   tipo_dolar?: TipoDolar;
