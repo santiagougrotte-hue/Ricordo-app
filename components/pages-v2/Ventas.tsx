@@ -31,7 +31,7 @@ import { ORIGEN_CONSUMO_VENTA } from "@/lib/rellenos";
 import { aplicarEfectosPedido } from "@/lib/pedido-efectos";
 import { AnaliticaVentasTab } from "./AnaliticaVentas";
 import { RecompraTab } from "@/components/recompra";
-import { linkQrSellos, llevaSello, pedidosParaQr } from "@/lib/sellos-qr";
+import { linkPedidosSellos, pedidosParaSellos } from "@/lib/sellos";
 import {
   fARS,
   fNum,
@@ -590,10 +590,7 @@ function PedidosTab() {
     toast(`Estado → ${estado}`);
   }
 
-  const paraQr = useMemo(() => pedidosParaQr(data, new Date().toLocaleDateString("sv-SE")), [data]);
-  function abrirQr(pedidos: Pedido[]) {
-    window.open(linkQrSellos(data, pedidos), "_blank", "noopener");
-  }
+  const paraSellos = useMemo(() => pedidosParaSellos(data, new Date().toLocaleDateString("sv-SE")), [data]);
 
   function deshacerHistorico(pedido: Pedido) {
     setData((d) => deshacerSaldoHistoricoPedido(d, pedido.id));
@@ -619,9 +616,9 @@ function PedidosTab() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap justify-end gap-2">
-        {paraQr.length > 0 && (
-          <Button variant="ghost" onClick={() => abrirQr(paraQr)}>
-            QR de sellos de la semana ({paraQr.length})
+        {paraSellos.length > 0 && (
+          <Button variant="ghost" onClick={() => window.open(linkPedidosSellos(data, paraSellos), "_blank", "noopener")}>
+            Mandar pedidos a Sellos ({paraSellos.length})
           </Button>
         )}
         <Button onClick={abrirNuevo}>+ Nuevo pedido</Button>
@@ -697,11 +694,6 @@ function PedidosTab() {
                         </option>
                       ))}
                     </Select>
-                    {llevaSello(p) && (
-                      <Button size="sm" variant="ghost" onClick={() => abrirQr([p])}>
-                        QR de sellos
-                      </Button>
-                    )}
                     <Button size="sm" variant="ghost" onClick={() => abrirEdicion(p)}>
                       Editar
                     </Button>
