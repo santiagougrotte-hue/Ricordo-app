@@ -10,6 +10,7 @@
 // uno categorizado "Costo Indirecto — …" es puntual del (mes, año) de su fecha, igual que el
 // CostoIndirecto viejo.
 
+import { aCobrarPedido, comisionPedido } from "./delivery";
 import { conteosOrdenados, conteoVigente, estadoCajas, movimientosDelNegocio, normalizarMedio, type EstadoCajas } from "./medios-pago";
 import type {
   RicordoDataV2,
@@ -458,7 +459,7 @@ export function discrepanciasCaja(data: RicordoDataV2): DiscrepanciaCaja[] {
   return data.pedidos
     .filter((p) => p.estado === "Entregado" && !ignorados.has(p.id))
     .map((p) => ({ pedido: p, movimiento: data.movimientos_financieros.find((m) => m.origen_id === p.id) ?? null }))
-    .filter(({ pedido, movimiento }) => !movimiento || movimiento.monto !== pedido.total);
+    .filter(({ pedido, movimiento }) => !movimiento || movimiento.monto !== aCobrarPedido(pedido));
 }
 
 export function unidadesEntregadas(data: RicordoDataV2, pedidos: Pedido[]): number {
@@ -665,12 +666,15 @@ export function calcularEerr(data: RicordoDataV2, desde: string, hasta: string, 
   // antes de que existiera este campo). Se calcula en vivo acá, nunca como un movimiento aparte —
   // así no puede duplicarse ni desincronizarse si el pedido se edita o se anula.
   const costoEnvioReal = pedidosPeriodo.reduce((acc, p) => acc + (p.costo_real_envio ?? p.costo_envio), 0);
+  // Comisión de la app de delivery: también en vivo desde el pedido, por la misma razón.
+  const conComision = pedidosPeriodo.filter((p) => comisionPedido(p) > 0);
   const costos_indirectos_variables: EerrLinea = {
-    total: Math.round(costoEnvioReal + movsIndirectosVariables.reduce((acc, m) => acc + m.monto, 0)),
+    total: Math.round(costoEnvioReal + conComision.reduce((acc, p) => acc + comisionPedido(p), 0) + movsIndirectosVariables.reduce((acc, m) => acc + m.monto, 0)),
     registros: [
       ...pedidosPeriodo
         .filter((p) => (p.costo_real_envio ?? p.costo_envio) > 0)
         .map((p) => ({ fecha: p.fecha, concepto: `Costo real de envío — pedido ${p.id}`, monto: p.costo_real_envio ?? p.costo_envio })),
+      ...conComision.map((p) => ({ fecha: p.fecha, concepto: `Comisión de ${p.delivery!.app} — pedido ${p.id}`, monto: comisionPedido(p) })),
       ...movsIndirectosVariables.map((m) => ({ fecha: m.fecha, concepto: m.concepto, monto: m.monto })),
     ],
   };
@@ -805,9 +809,9 @@ export function calcularEerrEstructurado(data: RicordoDataV2, desde: string, has
 // ventas (facturación, cajas por canal/gusto, evolución mensual) — no es exclusivo de ninguna
 // pantalla de rentabilidad. El margen de contribución de acá NUNCA resta costos fijos ni
 // amortización (eso se muestra en el EERR) — es puramente ventas netas − CMV − costo real de
-// envío − comisiones − otros costos variables. "Comisiones del medio de pago" y "otros costos
-// variables" no tienen ninguna fuente de datos en el esquema todavía: quedan siempre en $0, igual
-// que Otros ingresos/gastos e Impuestos en el EERR — nunca se inventa un valor.
+// envío − comisiones − otros costos variables. "Comisiones" sale de las ventas por app de delivery
+// (`Pedido.delivery`); "otros costos variables" no tiene ninguna fuente de datos todavía: queda en
+// $0, igual que Otros ingresos/gastos e Impuestos en el EERR — nunca se inventa un valor.
 
 export type CriterioEnvioPedido = "ventas" | "unidades";
 
@@ -869,7 +873,8 @@ export function calcularMargenPorItem(data: RicordoDataV2, desde: string, hasta:
       const producto = variante ? data.productos.find((p) => p.id === variante.producto_id) : undefined;
       const cmv = costoPedidoItem(data, item);
       const ventasNetas = Math.round(bruto - descuento + envioCobrado);
-      const margenContribucion = Math.round(ventasNetas - cmv - costoEnvioReal);
+      const comisiones = Math.round(comisionPedido(pedido) * shareVentas);
+      const margenContribucion = Math.round(ventasNetas - cmv - costoEnvioReal - comisiones);
 
       resultado.push({
         pedido_id: pedido.id,
@@ -885,7 +890,7 @@ export function calcularMargenPorItem(data: RicordoDataV2, desde: string, hasta:
         ventas_brutas: Math.round(bruto),
         descuento,
         costo_envio: costoEnvioReal,
-        comisiones: 0,
+        comisiones,
         cmv: Math.round(cmv),
         ventas_netas: ventasNetas,
         margen_contribucion: margenContribucion,
@@ -1457,7 +1462,7 @@ export function totalCobradoPedido(data: RicordoDataV2, pedidoId: string): numbe
 export function estadoCobroPedido(data: RicordoDataV2, pedido: Pedido): EstadoCobro {
   const cobrado = totalCobradoPedido(data, pedido.id);
   if (cobrado <= 0) return "Pendiente";
-  if (cobrado >= pedido.total) return "Cobrado";
+  if (cobrado >= aCobrarPedido(pedido)) return "Cobrado";
   return "Parcial";
 }
 
@@ -1528,9 +1533,9 @@ export function calcularCuentasPorCobrar(data: RicordoDataV2, hoy: string): Cuen
         pedido_id: p.id,
         cliente_id: p.cliente_id,
         fecha: p.fecha,
-        total: Math.round(p.total),
+        total: Math.round(aCobrarPedido(p)),
         cobrado: Math.round(cobrado),
-        saldo: Math.round(p.total - cobrado),
+        saldo: Math.round(aCobrarPedido(p) - cobrado),
         fecha_vencimiento: p.fecha_vencimiento,
         estado: estadoCuentaPorCobrar(data, p, hoy),
       };
@@ -1596,7 +1601,7 @@ export interface PedidoHistoricoPendiente {
 export function pedidosPendientesAntesDe(data: RicordoDataV2, fechaCorte: string): PedidoHistoricoPendiente[] {
   return data.pedidos
     .filter((p) => p.estado === "Entregado" && !p.saldo_historico && p.fecha < fechaCorte)
-    .map((p) => ({ pedido_id: p.id, cliente_id: p.cliente_id, fecha: p.fecha, saldo: Math.round(p.total - totalCobradoPedido(data, p.id)) }))
+    .map((p) => ({ pedido_id: p.id, cliente_id: p.cliente_id, fecha: p.fecha, saldo: Math.round(aCobrarPedido(p) - totalCobradoPedido(data, p.id)) }))
     .filter((p) => p.saldo > 0)
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
 }

@@ -77,7 +77,7 @@ export function avisosRecompra(data: RicordoDataV2, hoy: string): AvisoRecompra[
   const ultima = new Map<string, string>();
   const enCurso = new Set<string>();
   for (const p of data.pedidos) {
-    if (p.estado === "Cancelado") continue;
+    if (p.estado === "Cancelado" || p.delivery) continue;
     if (p.estado !== "Entregado") enCurso.add(p.cliente_id);
     if (p.fecha > (ultima.get(p.cliente_id) ?? "")) ultima.set(p.cliente_id, p.fecha);
   }

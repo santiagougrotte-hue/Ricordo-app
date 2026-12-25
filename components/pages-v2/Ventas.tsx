@@ -34,6 +34,7 @@ import { ORIGEN_CONSUMO_VENTA } from "@/lib/rellenos";
 import { aplicarEfectosPedido } from "@/lib/pedido-efectos";
 import { AnaliticaVentasTab } from "./AnaliticaVentas";
 import { RecompraTab } from "@/components/recompra";
+import { DeliveryTab, ModalNoche } from "@/components/delivery";
 import { linkPedidosSellos, pedidosParaSellos } from "@/lib/sellos";
 import {
   fARS,
@@ -346,6 +347,7 @@ function PedidosTab() {
   const [editando, setEditando] = useState<string | null>(null);
   const [form, setForm] = useState<PedidoForm>(formVacio());
   const [borradorRecuperado, setBorradorRecuperado] = useState(false);
+  const [noche, setNoche] = useState<Pedido | null>(null);
   const varianteSalsa = varianteSalsaAdicional(data);
 
   // Guarda el formulario de un pedido NUEVO (no edición) como borrador recuperable mientras el
@@ -367,7 +369,7 @@ function PedidosTab() {
     return data.pedidos
       .filter((p) => inPeriod(p.fecha, mes, anio))
       .filter((p) => estadoFiltro === "todos" || p.estado === estadoFiltro)
-      .filter((p) => !canalFiltro || p.canal === canalFiltro)
+      .filter((p) => !canalFiltro || (canalFiltro === "Delivery" ? !!p.delivery : p.canal === canalFiltro && !p.delivery))
       .filter((p) => {
         if (!search) return true;
         const s = search.toLowerCase();
@@ -399,6 +401,7 @@ function PedidosTab() {
   }
 
   function abrirEdicion(p: Pedido) {
+    if (p.delivery) return setNoche(p);
     const items = data.pedido_items.filter((i) => i.pedido_id === p.id);
     const yaTieneSalsaDeRegalo = items.some((i) => i.producto_variante_id === VARIANTE_SALSA_REGALO_ID && i.precio_unitario === 0);
     setEditando(p.id);
@@ -659,8 +662,11 @@ function PedidosTab() {
           <option value="">Todos los canales</option>
           <option value="Minorista">Minorista</option>
           <option value="Mayorista">Mayorista</option>
+          <option value="Delivery">Delivery</option>
         </Select>
       </div>
+
+      {noche && <ModalNoche noche={noche} onClose={() => setNoche(null)} />}
 
       {pedidosFiltrados.length === 0 ? (
         <Card>
@@ -678,7 +684,13 @@ function PedidosTab() {
                     <span className="text-text3">·</span>
                     <span className="font-medium text-text">{clienteNombre(p.cliente_id)}</span>
                     <span className="text-text3">·</span>
-                    <span className="text-text2">{p.canal}</span>
+                    <span className="text-text2">{p.delivery ? "Delivery" : p.canal}</span>
+                    {p.delivery && (
+                      <>
+                        <span className="text-text3">·</span>
+                        <span className="text-text2">Comisión {fARS(p.delivery.comision)}</span>
+                      </>
+                    )}
                     {p.costo_envio > 0 && (
                       <>
                         <span className="text-text3">·</span>
@@ -1353,6 +1365,7 @@ export function Ventas() {
         onChange={setTab}
         options={[
           { value: "pedidos", label: "Pedidos" },
+          { value: "delivery", label: "Delivery" },
           { value: "clientes", label: "Clientes" },
           { value: "recompra", label: "Para escribirles" },
           { value: "precios", label: "Lista de precios" },
@@ -1361,6 +1374,7 @@ export function Ventas() {
         ]}
       />
       {tab === "pedidos" && <PedidosTab />}
+      {tab === "delivery" && <DeliveryTab />}
       {tab === "clientes" && <ClientesTab />}
       {tab === "recompra" && <RecompraTab />}
       {tab === "precios" && <ListaPreciosTab />}

@@ -20,5 +20,5 @@ export function linkPedidosSellos(data: RicordoDataV2, pedidos: Pedido[]): strin
 
 /** Los sellos son para minoristas: pedidos de los últimos 14 días. El panel ignora los que ya tiene. */
 export function pedidosParaSellos(data: RicordoDataV2, hoy: string): Pedido[] {
-  return data.pedidos.filter((p) => p.canal === "Minorista" && p.estado === "Entregado" && p.fecha >= sumarDias(hoy, -14) && p.fecha <= hoy);
+  return data.pedidos.filter((p) => !p.delivery && p.canal === "Minorista" && p.estado === "Entregado" && p.fecha >= sumarDias(hoy, -14) && p.fecha <= hoy);
 }

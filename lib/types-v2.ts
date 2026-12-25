@@ -124,6 +124,26 @@ export interface Pedido {
    * (texto libre): esto es la clave estructurada para agrupar. */
   cupon_codigo?: string;
   tipo_descuento?: TipoDescuento;
+  /** Venta hecha por una app de delivery (Taccy): una carga por noche con lo vendido de cada gusto.
+   * `total` es lo que pagaron los clientes; `comision` es lo que se quedan la app y Mercado Pago, así
+   * que lo que hay para cobrar es `total - comision` (ver `aCobrarPedido` en lib/delivery.ts). */
+  delivery?: VentaDelivery;
+}
+
+export interface VentaDelivery {
+  app: string;
+  /** Lo descontado en pesos. Arranca calculado y se corrige con lo que de verdad se acreditó. */
+  comision: number;
+}
+
+/** Condiciones de la app de delivery y precio publicado ahí de cada variante. */
+export interface ConfigDelivery {
+  app: string;
+  /** Porcentajes sin IVA: el IVA se suma aparte en el cálculo. */
+  comision_pct: number;
+  mercado_pago_pct: number;
+  dias_acreditacion: number;
+  precios: Record<string, number>;
 }
 
 export type TipoDescuento = "cupon" | "cliente_frecuente" | "manual";
@@ -463,6 +483,8 @@ export interface Configuracion {
   /** Parámetros del negocio, costos fijos ítem por ítem, gastos anotados, escenario del local y
    * fichas de costeo — antes en PARAMETROS, COSTOS_FIJOS, GASTOS, ESCENARIO_LOCAL y COSTEO_NUEVOS. */
   negocio?: ConfigNegocio;
+  /** Ventas por app de delivery (Ventas → Delivery). Sin cargar, usa las condiciones de Taccy. */
+  delivery?: ConfigDelivery;
 }
 
 export interface ItemCostoFijo {

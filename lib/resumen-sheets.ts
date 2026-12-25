@@ -2,6 +2,7 @@
 // para pegarse directo en la Google Sheet de planificación/análisis (que ahora vive fuera de la
 // app). Los nombres de columna son el contrato con esa Sheet — no renombrar sin avisar.
 
+import { aCobrarPedido } from "./delivery";
 import { movimientosDelNegocio, normalizarMedio, ORIGEN_COSTO_FIJO } from "./medios-pago";
 import type { RicordoDataV2, EtapaReceta } from "./types-v2";
 import {
@@ -689,7 +690,7 @@ export function resumenFlujoCajaSemanalSheets(data: RicordoDataV2, hoy: string):
 
   const pedidosACobrar = new Array(8).fill(0);
   for (const p of data.pedidos.filter((p) => p.estado === "Confirmado" || p.estado === "Produccion")) {
-    const saldo = Math.round(p.total - totalCobradoPedido(data, p.id));
+    const saldo = Math.round(aCobrarPedido(p) - totalCobradoPedido(data, p.id));
     if (saldo <= 0) continue;
     const idx = p.fecha < hoy ? 0 : indiceSemana(p.fecha);
     pedidosACobrar[idx] += saldo;
