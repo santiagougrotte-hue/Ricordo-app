@@ -1,7 +1,7 @@
 # Guion de prueba del editor (1 minuto)
 
-Es la lasaña de enero, pero con trampas a propósito para probar el editor.
-Decilo con tus palabras. Lo que está entre [corchetes] lo completás vos.
+Tema: la lasaña y lo práctica que es para el cliente. Tiene trampas a propósito para probar el editor.
+Decilo con tus palabras. Lo que está entre [corchetes] lo completás vos con datos reales.
 
 ## Antes de grabar
 - Celular vertical, a la altura de los ojos, con luz de frente (una ventana).
@@ -13,23 +13,23 @@ Decilo con tus palabras. Lo que está entre [corchetes] lo completás vos.
 **0. Silencio:** quedate 5 segundos callado mirando a cámara.
 
 **1. Arranque, dos veces seguidas** (prueba de elegir la mejor toma):
-> "Esta es la lasaña que más me vuelven a pedir."
+> "Este es el producto que más nos piden en Ricordo."
 
 La primera decila normal. Frená dos segundos. La segunda decila con más ganas, como si se la contaras a una clienta.
 
 **2. Con un error a propósito** (prueba de sacar tomas falladas):
-> "Tiene ragú de carne cocido [cuántas] horas, no carne picada salt... no, pará."
+> "Te la llevo a tu casa [cómo llega: congelada / lista para el horno], así que vos no... no, pará."
 
 Frená dos segundos y repetí la frase entera, bien:
-> "Tiene ragú de carne cocido [cuántas] horas, no carne picada salteada."
+> "Te la llevo a tu casa [cómo llega], así que vos no tenés que cocinar nada."
 
 **3. Con una pausa larga** (prueba de silencios):
-> "La armo a mano: masa, ragú, salsa, muzzarella... y otra vez."
+> "La metés en el horno [cuántos] minutos... y ya está."
 
 Después quedate 3 segundos callado, como pensando.
 
 **4. Natural, con algún "eh" o "bueno"** (prueba de cuáles muletillas se quedan):
-> "Bueno, y eh... te llega lista. La ponés en el horno [cuántos] minutos y comés."
+> "Bueno, y eh... es ideal para [cuándo: una cena con amigos, un domingo en familia, cuando llegás cansado]. Sin ensuciar la cocina."
 
 **5. Una frase de más, para que la saque** (prueba de recortar a 30–45 segundos):
 > Contá en una o dos frases algo que no tenga que ver: qué hiciste hoy, cómo está el día.
@@ -38,10 +38,10 @@ Después quedate 3 segundos callado, como pensando.
 > "¿Vos con quién la compartirías? Escribime y te guardo una."
 
 ## Tomas de producto (opcional, sirven para la Parte C)
-Grabalas aparte, 5 a 10 segundos cada una, sin hablar: el corte con el queso estirando, las capas de costado, el ragú en la olla, la bandeja entrando al horno.
+Grabalas aparte, 5 a 10 segundos cada una, sin hablar: la lasaña envasada como la entregás, vos dejándola en una puerta o en una mano, la bandeja entrando al horno, el corte con el queso estirando.
 
 ## Qué tiene que hacer el editor con esto
-- Arrancar directo con "Esta es la lasaña..." (sin los 5 segundos de silencio) y quedarse con la mejor de las dos tomas.
+- Arrancar directo con "Este es el producto..." (sin los 5 segundos de silencio) y quedarse con la mejor de las dos tomas.
 - Sacar la frase fallada y dejar la buena.
 - Achicar la pausa de 3 segundos sin dejar todas las pausas iguales.
 - Dejar algún "eh" que suene a vos.
