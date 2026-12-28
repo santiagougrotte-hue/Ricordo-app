@@ -81,16 +81,21 @@ def armar(edicion: Path) -> Path:
 
     base = ed.get("encuadre", {})
     partes, etiquetas = [], []
+    total_cuadros = 0
     for i, t in enumerate(ed["tramos"]):
         z = t.get("zoom", base.get("zoom", 1.0))
         cx, cy = t.get("centro", base.get("centro", [0.5, 0.5]))
-        dur = t["fin"] - t["inicio"]
+        # Inicio y fin en un cuadro exacto: si no, cada corte corre el video unos ms respecto del audio.
+        c_ini, c_fin = round(t["inicio"] * FPS), round(t["fin"] * FPS)
+        ini, fin = c_ini / FPS, c_fin / FPS
+        dur = fin - ini
+        total_cuadros += c_fin - c_ini
         f_out = ed.get("fundido_final", FUNDIDO_FINAL) if i == len(ed["tramos"]) - 1 else FUNDIDO
         f_out = min(max(f_out, FUNDIDO), dur / 2)
-        partes.append(f"[0:v]trim=start={t['inicio']}:end={t['fin']},setpts=PTS-STARTPTS,"
+        partes.append(f"[0:v]trim=start_frame={c_ini}:end_frame={c_fin},setpts=PTS-STARTPTS,"
                       f"{recorte(z, cx, cy)},fps={FPS}[v{i}]")
         if info["tiene_audio"]:
-            partes.append(f"[0:a]atrim=start={t['inicio']}:end={t['fin']},asetpts=PTS-STARTPTS,"
+            partes.append(f"[0:a]atrim=start_sample={round(ini * 48000)}:end_sample={round(fin * 48000)},asetpts=PTS-STARTPTS,"
                           f"afade=t=in:d={FUNDIDO},afade=t=out:st={max(dur - f_out, 0):.3f}:d={f_out:.3f}[a{i}]")
             etiquetas.append(f"[v{i}][a{i}]")
         else:
@@ -121,9 +126,10 @@ def armar(edicion: Path) -> Path:
                   f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:"
                   f"offset={m['target_offset']}:linear=true,aresample=48000")
             final += ["-af", ln, "-c:a", "aac", "-b:a", "192k"]
-        correr(final + ["-movflags", "+faststart", str(salida)])
+        # Mismo largo exacto para audio y video (el AAC si no agrega relleno al final).
+        correr(final + ["-t", f"{total_cuadros / FPS:.4f}", "-movflags", "+faststart", str(salida)])
 
-    dur = sum(t["fin"] - t["inicio"] for t in ed["tramos"])
+    dur = total_cuadros / FPS
     print(f"{salida}\n  {n} tramos, {dur:.1f} s.")
     return salida
 

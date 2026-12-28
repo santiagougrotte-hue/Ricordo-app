@@ -1,0 +1,62 @@
+{
+  "video": "IMG_7706",
+  "tipo": "hablado",
+  "fuente": "trabajo/IMG_7706/prep.mkv",
+  "salida": "listos/prueba-lasaña.mp4",
+  "encuadre": {
+    "centro": [
+      0.5,
+      0.5
+    ],
+    "zoom": 1.0
+  },
+  "tramos": [
+    {
+      "inicio": 0.0,
+      "fin": 2.42,
+      "motivo": "gancho: arranca hablando desde el cuadro 0; corto antes de los 4 s de silencio"
+    },
+    {
+      "inicio": 11.76,
+      "fin": 14.85,
+      "motivo": "segunda toma de 'te la llevamos a tu casa': más suelta y segura que la primera (6.2-9.7); zoom suave alternado para que el corte no se vea como salto",
+      "zoom": 1.08,
+      "centro": [
+        0.5,
+        0.47
+      ]
+    },
+    {
+      "inicio": 17.0,
+      "fin": 22.52,
+      "motivo": "primera toma del horno: 'lista, lista para comer' suena natural; la segunda (23.9-27.7) es igual pero más plana"
+    },
+    {
+      "inicio": 39.93,
+      "fin": 48.18,
+      "motivo": "toma 2 de 'esto es perfecto': completa y con el mismo encuadre cercano. Saco la toma cortada de 32.5-39, la puteada de 49.5-52.9 y la toma 3, donde el celu se aleja y se ve el estampado de la remera; zoom suave alternado para que el corte no se vea como salto",
+      "forzar": true,
+      "zoom": 1.08,
+      "centro": [
+        0.5,
+        0.47
+      ]
+    },
+    {
+      "inicio": 64.05,
+      "fin": 71.05,
+      "motivo": "lo práctico: no ensuciar nada, envase de aluminio. Sin zoom: el celu quedó más lejos y el cambio de plano tapa el salto"
+    },
+    {
+      "inicio": 72.95,
+      "fin": 75.27,
+      "motivo": "cierre 'escribinos acá abajo'; zoom 1.10 porque sigue lejos; corto antes del 'y...' final",
+      "forzar": true,
+      "zoom": 1.1,
+      "centro": [
+        0.56,
+        0.44
+      ]
+    }
+  ]
+}

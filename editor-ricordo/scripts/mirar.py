@@ -6,7 +6,7 @@ Genera imágenes para que Claude pueda "ver" un video antes de decidir:
   python scripts/mirar.py lupa    VIDEO --t 12.4 [--cuadros 8]
   python scripts/mirar.py cortes  VIDEO [--tiempos 3.2 7.9 ...]
   python scripts/mirar.py celular VIDEO [--t 0 5 10]
-  python scripts/mirar.py onda    VIDEO [--palabras trabajo/x/transcripcion.json]
+  python scripts/mirar.py onda    VIDEO [--palabras trabajo/x/transcripcion.json] [--desde 12 --hasta 16]
 
 Cada comando guarda un JPG en trabajo/mirar/ (o donde diga --salida) e imprime
 la ruta. Funciona en Windows, macOS y Linux. Necesita FFmpeg en el PATH y Pillow.
@@ -112,7 +112,8 @@ def grilla(imgs: list[Image.Image], columnas: int, fondo=(20, 20, 20), sep=4) ->
 
 
 def guardar(img: Image.Image, video: Path, tipo: str, salida: Path | None) -> Path:
-    destino = salida or SALIDA_POR_DEFECTO / f"{video.stem}_{tipo}.jpg"
+    nombre = video.parent.name if video.stem == "prep" else video.stem
+    destino = salida or SALIDA_POR_DEFECTO / f"{nombre}_{tipo}.jpg"
     destino.parent.mkdir(parents=True, exist_ok=True)
     img.save(destino, quality=88)
     print(destino)
@@ -133,9 +134,12 @@ def hoja(video: Path, cada: float, columnas: int, salida: Path | None) -> Path:
 
 def lupa(video: Path, t: float, n: int, salida: Path | None) -> Path:
     paso = 1 / 30
+    # Sin cuadros antes del 0 ni después del último (antes daba "-1:60" o se caía al final).
+    ultimo = info(video)["duracion"] - 2.5 * paso  # la duración incluye el audio, que a veces sigue un poco
+    t = min(max(t, (n // 2) * paso), max(ultimo - (n - 1 - n // 2) * paso, 0))
     imgs = []
     for i in range(n):
-        ti = t + (i - n // 2) * paso
+        ti = min(max(t + (i - n // 2) * paso, 0), ultimo)
         im = cuadro(video, ti, 300)
         etiqueta(im, f"{mmss(ti)}  ({i - n // 2:+d})", 18)
         imgs.append(im)
@@ -194,11 +198,13 @@ def celular(video: Path, tiempos: list[float] | None, salida: Path | None) -> Pa
     return guardar(grilla(vistas, len(vistas), sep=8), video, "celular", salida)
 
 
-def onda(video: Path, palabras: Path | None, salida: Path | None) -> Path:
+def onda(video: Path, palabras: Path | None, salida: Path | None,
+         desde: float = 0.0, hasta: float | None = None) -> Path:
     import numpy as np
 
     sr = 16000
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-ac", "1", "-ar", str(sr),
+    rango = ["-ss", f"{desde:.3f}"] + (["-t", f"{hasta - desde:.3f}"] if hasta else [])
+    r = subprocess.run(["ffmpeg", "-v", "error", *rango, "-i", str(video), "-ac", "1", "-ar", str(sr),
                         "-f", "s16le", "-"], capture_output=True, check=False)
     if not r.stdout:
         raise SystemExit("El video no tiene audio.")
@@ -209,7 +215,7 @@ def onda(video: Path, palabras: Path | None, salida: Path | None) -> Path:
     rms = np.sqrt((x[: n * ventana].reshape(n, ventana) ** 2).mean(axis=1) + 1e-12)
     db = 20 * np.log10(rms)
 
-    ancho = max(1200, int(dur * 60))
+    ancho = max(1200, int(dur * (60 if dur > 20 else 200)))
     alto_onda, alto_txt = 260, 130
     img = Image.new("RGB", (ancho, alto_onda + alto_txt), (18, 18, 18))
     d = ImageDraw.Draw(img)
@@ -226,23 +232,29 @@ def onda(video: Path, palabras: Path | None, salida: Path | None) -> Path:
         px = i / n * ancho
         color = (90, 200, 120) if v > -35 else (90, 90, 90)
         d.line((px, alto_onda, px, y(float(v))), fill=color)
-    for s in range(int(dur) + 1):
-        px = s / dur * ancho
-        d.line((px, alto_onda, px, alto_onda + 6), fill=(200, 200, 200))
-        d.text((px + 2, alto_onda + 6), f"{s}s", fill=(200, 200, 200), font=f)
+    paso_marca = 1.0 if dur > 20 else 0.1
+    for k in range(int(dur / paso_marca) + 1):
+        px = k * paso_marca / dur * ancho
+        larga = dur <= 20 and k % 10 == 0
+        d.line((px, alto_onda, px, alto_onda + (12 if larga else 6)), fill=(200, 200, 200))
+        if dur > 20 or larga or k % 5 == 0:
+            d.text((px + 2, alto_onda + 6), f"{desde + k * paso_marca:.1f}s" if dur <= 20 else f"{desde + k:.0f}s",
+                   fill=(200, 200, 200), font=f)
 
     if palabras and palabras.exists():
         datos = json.loads(palabras.read_text(encoding="utf-8"))
         lista = datos.get("palabras", datos) if isinstance(datos, dict) else datos
         fila = 0
         for p in lista:
-            px = float(p["inicio"]) / dur * ancho
+            if not desde <= float(p["inicio"]) <= desde + dur:
+                continue
+            px = (float(p["inicio"]) - desde) / dur * ancho
             d.text((px, alto_onda + 30 + fila * 22), p["palabra"], fill=(255, 230, 0), font=f)
             fila = (fila + 1) % 4
     else:
         d.text((8, alto_onda + 40), "(sin transcripción: pasá --palabras para ver las palabras)",
                fill=(150, 150, 150), font=f)
-    return guardar(img, video, "onda", salida)
+    return guardar(img, video, "onda" if not desde and not hasta else f"onda_{desde:.1f}-{desde + dur:.1f}", salida)
 
 
 # ---------------------------------------------------------------- CLI
@@ -267,6 +279,8 @@ def main() -> None:
             p.add_argument("--t", type=float, nargs="*")
         if nombre == "onda":
             p.add_argument("--palabras", type=Path)
+            p.add_argument("--desde", type=float, default=0.0, help="segundo inicial (para hacer zoom)")
+            p.add_argument("--hasta", type=float, help="segundo final")
     a = ap.parse_args()
     if not a.video.exists():
         sys.exit(f"No existe: {a.video}")
@@ -279,7 +293,7 @@ def main() -> None:
     elif a.cmd == "celular":
         celular(a.video, a.t, a.salida)
     elif a.cmd == "onda":
-        onda(a.video, a.palabras, a.salida)
+        onda(a.video, a.palabras, a.salida, a.desde, a.hasta)
 
 
 if __name__ == "__main__":

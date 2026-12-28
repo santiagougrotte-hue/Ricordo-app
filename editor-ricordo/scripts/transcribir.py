@@ -26,11 +26,22 @@ def cargar_modelo(nombre: str):
         return WhisperModel(nombre, device="cpu", compute_type="int8"), "procesador"
 
 
+def audio_16k(video: Path):
+    """Lee el audio con FFmpeg (mono, 16 kHz) para no depender de PyAV."""
+    import subprocess
+
+    import numpy as np
+
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-ac", "1", "-ar", "16000",
+                        "-f", "f32le", "-"], capture_output=True, check=True)
+    return np.frombuffer(r.stdout, dtype=np.float32)
+
+
 def transcribir(video: Path, modelo_nombre: str, salida: Path | None = None) -> dict:
     modelo, donde = cargar_modelo(modelo_nombre)
     t0 = time.time()
     segmentos, info = modelo.transcribe(
-        str(video), language="es", word_timestamps=True, vad_filter=False,
+        audio_16k(video), language="es", word_timestamps=True, vad_filter=False,
         initial_prompt=VOCABULARIO, condition_on_previous_text=False,
     )
     palabras, frases = [], []
