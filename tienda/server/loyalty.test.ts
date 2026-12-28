@@ -37,6 +37,8 @@ describe.skipIf(!TEST_DB)('cliente frecuente', () => {
 
   beforeAll(async () => {
     ({ q, pool } = await freshDb());
+    // La web dejó de vender y esto quedó apagado; las pruebas verifican la lógica con todo encendido.
+    await q(`update store_settings set loyalty_enabled = true, reminder_enabled = true`);
     await q(`update store_settings set pickup_min_boxes = 1, loyalty_every = 4, loyalty_pct = 10`);
     await q(`update products set stock = 999 where id = $1`, [P1]);
     price = (await q<{ price: number }>('select price from products where id = $1', [P1]))[0].price;
@@ -149,7 +151,8 @@ describe.skipIf(!TEST_DB)('recordatorio por mail', () => {
     `insert into orders (customer_name, customer_phone, customer_email, delivery_method, subtotal, shipping_cost, total, payment_method, marketing_opt_in, created_at, delivery_window_label)
      values ('Laura', $1, $2, 'pickup', 1000, 0, 1000, 'cash', $3, now() - make_interval(days => $4), '')`, [phone, email, optIn, daysAgo]);
 
-  beforeAll(async () => { ({ q, pool } = await freshDb(false)); });
+  beforeAll(async () => { ({ q, pool } = await freshDb(false));
+    await q(`update store_settings set loyalty_enabled = true, reminder_enabled = true`); });
   afterAll(async () => pool?.end());
 
   it('solo a quien pidió novedades, con más de X días sin comprar, una vez cada 30 días, y con baja sin sesión', async () => {
