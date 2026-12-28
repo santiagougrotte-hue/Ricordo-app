@@ -22,7 +22,8 @@ los scripts hacen lo técnico, Claude decide qué toma va, dónde cortar y qué 
 
 ## Estado
 - Parte 0: hecha en la nube; falta revisar el equipo e instalar en la PC de Santi.
-- Parte A (cortes, encuadre, exportación): scripts y skills listos. Falta probarla con un video real hablando a cámara y con Whisper.
+- Parte A (cortes, encuadre, exportación): probada con un video real (IMG_7706, 2026-12-28) y Whisper small en la nube. Falta que Santi la escuche y la pruebe en su PC.
+- Los cortes entre tomas habladas se notan como saltos: el zoom alternado de 8% ayuda poco. Se tapan con tomas de producto (Parte C).
 - Las siguientes partes esperan el OK de Santi.
 
 ## Flujo (Parte A)
