@@ -5,11 +5,15 @@ import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
 import { useRouter } from "@/lib/nav-context";
 import { useStoreV2 } from "@/lib/store-v2";
+import { useDolarAlDia } from "@/components/negocio";
+import { useDevolverPrestamos } from "@/components/fondos";
 import { PAGES } from "@/components/pages/registry";
 
 export default function Home() {
   const { page, collapsed, setMobileOpen } = useRouter();
   const { ready } = useStoreV2();
+  useDolarAlDia();
+  useDevolverPrestamos();
 
   const PageComponent = PAGES[page];
 

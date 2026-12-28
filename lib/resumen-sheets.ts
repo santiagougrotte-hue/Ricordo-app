@@ -2,6 +2,8 @@
 // para pegarse directo en la Google Sheet de planificación/análisis (que ahora vive fuera de la
 // app). Los nombres de columna son el contrato con esa Sheet — no renombrar sin avisar.
 
+import { aCobrarPedido } from "./delivery";
+import { movimientosDelNegocio, normalizarMedio, ORIGEN_COSTO_FIJO } from "./medios-pago";
 import type { RicordoDataV2, EtapaReceta } from "./types-v2";
 import {
   recetaEfectivaVariante,
@@ -35,6 +37,8 @@ function tsv(headers: string[], filas: (string | number)[][]): string {
 // punto, "0.03" se pega como texto y "8.11" se interpreta como fecha. Cada tabla define cuántos
 // decimales usa por columna (2 por default, con overrides puntuales — ej. 5 para
 // cantidad_por_unidad, 3 para stock_actual) para no perder cantidades chicas en el redondeo.
+const medio = (texto: string | undefined) => normalizarMedio(texto) ?? texto ?? "";
+
 export type SeparadorDecimal = "coma" | "punto";
 
 /** Redondea a `decimales`, saca ceros finales innecesarios (0,500 → 0,5) y usa el separador
@@ -686,7 +690,7 @@ export function resumenFlujoCajaSemanalSheets(data: RicordoDataV2, hoy: string):
 
   const pedidosACobrar = new Array(8).fill(0);
   for (const p of data.pedidos.filter((p) => p.estado === "Confirmado" || p.estado === "Produccion")) {
-    const saldo = Math.round(p.total - totalCobradoPedido(data, p.id));
+    const saldo = Math.round(aCobrarPedido(p) - totalCobradoPedido(data, p.id));
     if (saldo <= 0) continue;
     const idx = p.fecha < hoy ? 0 : indiceSemana(p.fecha);
     pedidosACobrar[idx] += saldo;
@@ -779,7 +783,7 @@ export function resumenImportApp(data: RicordoDataV2, desde: string = fechaInici
       const base: FilaImport = {
         Tipo: "VENTA", Fecha: p.fecha, Referencia: p.id, Contraparte: nombreCliente(p.cliente_id), Canal: p.canal,
         Clase: p.estado, Cantidad: i.cantidad, Precio_unit: i.precio_unitario, Importe_bruto: Math.round(bruto),
-        Descuento: Math.round(descuento), Importe_neto: Math.round(bruto - descuento), Medio_pago: p.metodo_pago ?? "",
+        Descuento: Math.round(descuento), Importe_neto: Math.round(bruto - descuento), Medio_pago: medio(p.metodo_pago),
         Item: i.nombre_historico,
       };
       if (variante) {
@@ -808,7 +812,7 @@ export function resumenImportApp(data: RicordoDataV2, desde: string = fechaInici
       Tipo: "PEDIDO", Fecha: p.fecha, Referencia: p.id, Contraparte: nombreCliente(p.cliente_id), Canal: p.canal, Clase: p.estado,
       Item: p.zona ?? "", Cantidad: items.length, Importe_bruto: Math.round(brutoPedido),
       Descuento: Math.round(descuentoPedido + items.reduce((acc, i) => acc + (i.descuento ?? 0), 0)), Importe_neto: Math.round(p.total),
-      Envio_cobrado: Math.round(p.costo_envio ?? 0), Envio_costo: Math.round(costoEnvio), Km: km, Medio_pago: p.metodo_pago ?? "",
+      Envio_cobrado: Math.round(p.costo_envio ?? 0), Envio_costo: Math.round(costoEnvio), Km: km, Medio_pago: medio(p.metodo_pago),
     });
   }
 
@@ -821,25 +825,26 @@ export function resumenImportApp(data: RicordoDataV2, desde: string = fechaInici
       filas.push({
         Tipo: "COMPRA", Fecha: c.fecha, Referencia: c.id, Contraparte: proveedor, Item_ID: it.insumo_id, Item: insumo?.nombre.trim() ?? "",
         Clase: claseInsumoImport(data, it.insumo_id), Cantidad: it.cantidad, Unidad: (it.unidad ?? insumo?.unidad ?? "").trim(),
-        Precio_unit: it.precio_unitario, Importe_bruto: Math.round(it.subtotal), Importe_neto: Math.round(it.subtotal), Medio_pago: c.metodo_pago ?? "",
+        Precio_unit: it.precio_unitario, Importe_bruto: Math.round(it.subtotal), Importe_neto: Math.round(it.subtotal), Medio_pago: medio(c.metodo_pago),
       });
     }
   }
 
   // CAJA (todos los movimientos de dinero confirmados)
-  for (const m of [...data.movimientos_financieros].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
+  for (const m of [...data.movimientos_financieros, ...movimientosDelNegocio(data)].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
     if (!enRango(m.fecha) || m.estado !== "confirmado" || m.tipo === "transferencia") continue;
     const categoria = data.categorias.find((c) => c.id === m.categoria_id)?.nombre ?? "";
     let item: string;
     if (m.tipo === "ingreso") item = m.origen_tipo === "venta_pedido" ? "Cobro de venta" : "Otro ingreso";
     else if (m.origen_tipo === "compra_pago") item = "Pago de compra";
     else if (m.origen_tipo === "ajuste_saldo") item = "Ajuste de saldo";
+    else if (m.origen_tipo === ORIGEN_COSTO_FIJO) item = "Costo fijo";
     else if (categoria.includes("Sueldo")) item = "Retiro de sueldo";
     else if (/Fijo|Alquiler|Amortiz/.test(categoria)) item = "Costo fijo";
     else item = "Otro egreso";
     filas.push({
       Tipo: "CAJA", Fecha: m.fecha, Referencia: m.origen_id ?? m.id, Contraparte: m.concepto, Item: item,
-      Clase: m.tipo === "ingreso" ? "Ingreso" : "Egreso", Importe_bruto: Math.round(m.monto), Importe_neto: Math.round(m.monto), Medio_pago: m.metodo_pago ?? "",
+      Clase: m.tipo === "ingreso" ? "Ingreso" : "Egreso", Importe_bruto: Math.round(m.monto), Importe_neto: Math.round(m.monto), Medio_pago: medio(m.metodo_pago),
     });
   }
 

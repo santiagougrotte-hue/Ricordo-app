@@ -2,6 +2,9 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
+import { MedioPagoEtiqueta, MedioPagoSelector } from "@/components/medio-pago";
+import { normalizarMedio } from "@/lib/medios-pago";
+import type { MedioPago } from "@/lib/types-v2";
 import { useStoreV2 } from "@/lib/store-v2";
 import { useRouter } from "@/lib/nav-context";
 import { usePeriod } from "@/lib/period";
@@ -30,6 +33,9 @@ import { Modal } from "@/components/Modal";
 import { ORIGEN_CONSUMO_VENTA } from "@/lib/rellenos";
 import { aplicarEfectosPedido } from "@/lib/pedido-efectos";
 import { AnaliticaVentasTab } from "./AnaliticaVentas";
+import { RecompraTab } from "@/components/recompra";
+import { DeliveryTab, ModalNoche } from "@/components/delivery";
+import { linkPedidosSellos, pedidosParaSellos } from "@/lib/sellos";
 import {
   fARS,
   fNum,
@@ -111,7 +117,7 @@ interface PedidoForm {
 function formVacio(): PedidoForm {
   return {
     cliente_id: "",
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: new Date().toLocaleDateString("sv-SE"),
     canal: "Minorista",
     estado: "Confirmado",
     metodo_pago: "",
@@ -316,7 +322,7 @@ export function crearPedidoDesdeWeb(data: RicordoDataV2, pedidoWeb: PedidoWeb): 
           tipo: "ingreso",
           concepto: `Cobro pedido ${pedidoId} (web)`,
           monto: pedidoWeb.total,
-          metodo_pago: pedidoWeb.metodo_pago,
+          metodo_pago: normalizarMedio(pedidoWeb.metodo_pago) ?? pedidoWeb.metodo_pago,
           origen_tipo: "venta_pedido",
           origen_id: pedidoId,
           estado: "confirmado",
@@ -341,6 +347,7 @@ function PedidosTab() {
   const [editando, setEditando] = useState<string | null>(null);
   const [form, setForm] = useState<PedidoForm>(formVacio());
   const [borradorRecuperado, setBorradorRecuperado] = useState(false);
+  const [noche, setNoche] = useState<Pedido | null>(null);
   const varianteSalsa = varianteSalsaAdicional(data);
 
   // Guarda el formulario de un pedido NUEVO (no edición) como borrador recuperable mientras el
@@ -362,7 +369,7 @@ function PedidosTab() {
     return data.pedidos
       .filter((p) => inPeriod(p.fecha, mes, anio))
       .filter((p) => estadoFiltro === "todos" || p.estado === estadoFiltro)
-      .filter((p) => !canalFiltro || p.canal === canalFiltro)
+      .filter((p) => !canalFiltro || (canalFiltro === "Delivery" ? !!p.delivery : p.canal === canalFiltro && !p.delivery))
       .filter((p) => {
         if (!search) return true;
         const s = search.toLowerCase();
@@ -394,6 +401,7 @@ function PedidosTab() {
   }
 
   function abrirEdicion(p: Pedido) {
+    if (p.delivery) return setNoche(p);
     const items = data.pedido_items.filter((i) => i.pedido_id === p.id);
     const yaTieneSalsaDeRegalo = items.some((i) => i.producto_variante_id === VARIANTE_SALSA_REGALO_ID && i.precio_unitario === 0);
     setEditando(p.id);
@@ -588,6 +596,20 @@ function PedidosTab() {
     toast(`Estado → ${estado}`);
   }
 
+  // Con qué se cobró cada pedido (puede ser parte en efectivo y parte por transferencia).
+  const mediosPorPedido = useMemo(() => {
+    const out = new Map<string, MedioPago[]>();
+    for (const m of data.movimientos_financieros) {
+      const medio = m.origen_tipo === "venta_pedido" ? normalizarMedio(m.metodo_pago) : null;
+      if (!medio || !m.origen_id) continue;
+      const lista = out.get(m.origen_id) ?? [];
+      if (!lista.includes(medio)) out.set(m.origen_id, [...lista, medio]);
+    }
+    return out;
+  }, [data.movimientos_financieros]);
+
+  const paraSellos = useMemo(() => pedidosParaSellos(data, new Date().toLocaleDateString("sv-SE")), [data]);
+
   function deshacerHistorico(pedido: Pedido) {
     setData((d) => deshacerSaldoHistoricoPedido(d, pedido.id));
     toast(`Pedido ${pedido.id} vuelve a estar pendiente de cobro`);
@@ -611,7 +633,12 @@ function PedidosTab() {
 
   return (
     <div>
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        {paraSellos.length > 0 && (
+          <Button variant="ghost" onClick={() => window.open(linkPedidosSellos(data, paraSellos), "_blank", "noopener")}>
+            Mandar pedidos a Sellos ({paraSellos.length})
+          </Button>
+        )}
         <Button onClick={abrirNuevo}>+ Nuevo pedido</Button>
       </div>
 
@@ -635,8 +662,11 @@ function PedidosTab() {
           <option value="">Todos los canales</option>
           <option value="Minorista">Minorista</option>
           <option value="Mayorista">Mayorista</option>
+          <option value="Delivery">Delivery</option>
         </Select>
       </div>
+
+      {noche && <ModalNoche noche={noche} onClose={() => setNoche(null)} />}
 
       {pedidosFiltrados.length === 0 ? (
         <Card>
@@ -654,7 +684,13 @@ function PedidosTab() {
                     <span className="text-text3">·</span>
                     <span className="font-medium text-text">{clienteNombre(p.cliente_id)}</span>
                     <span className="text-text3">·</span>
-                    <span className="text-text2">{p.canal}</span>
+                    <span className="text-text2">{p.delivery ? "Delivery" : p.canal}</span>
+                    {p.delivery && (
+                      <>
+                        <span className="text-text3">·</span>
+                        <span className="text-text2">Comisión {fARS(p.delivery.comision)}</span>
+                      </>
+                    )}
                     {p.costo_envio > 0 && (
                       <>
                         <span className="text-text3">·</span>
@@ -676,7 +712,14 @@ function PedidosTab() {
                         </Button>
                       </>
                     ) : (
-                      <Badge color={COBRO_COLOR[estadoCobroPedido(data, p)]}>{estadoCobroPedido(data, p)}</Badge>
+                      <>
+                        <Badge color={COBRO_COLOR[estadoCobroPedido(data, p)]}>{estadoCobroPedido(data, p)}</Badge>
+                        {(mediosPorPedido.get(p.id) ?? []).map((m) => (
+                          <span key={m} className="text-[12px]">
+                            <MedioPagoEtiqueta metodo={m} />
+                          </span>
+                        ))}
+                      </>
                     )}
                     <Select value={p.estado} onChange={(e) => cambiarEstado(p, e.target.value as EstadoPedido)} style={{ width: 130, padding: "4px 8px" }}>
                       {ESTADOS.map((e) => (
@@ -769,8 +812,8 @@ function PedidosTab() {
               ))}
             </Select>
           </Field>
-          <Field label="Método de pago">
-            <Input value={form.metodo_pago} onChange={(e) => setForm({ ...form, metodo_pago: e.target.value })} />
+          <Field label="Cómo paga">
+            <MedioPagoSelector valor={normalizarMedio(form.metodo_pago)} onChange={(m) => setForm({ ...form, metodo_pago: m })} />
           </Field>
           <Field label="Zona de entrega">
             <Select value={form.zona} onChange={(e) => setForm({ ...form, zona: e.target.value as ZonaEntrega | "" })}>
@@ -952,6 +995,7 @@ function clienteVacio(): Omit<Cliente, "id"> {
     longitud: undefined,
     direccion_validada: false,
     observaciones_entrega: "",
+    no_avisar: false,
   };
 }
 
@@ -1010,6 +1054,7 @@ function ClientesTab() {
       longitud: c.longitud,
       direccion_validada: c.direccion_validada ?? false,
       observaciones_entrega: c.observaciones_entrega ?? "",
+      no_avisar: c.no_avisar ?? false,
     });
     setModalOpen(true);
   }
@@ -1108,7 +1153,18 @@ function ClientesTab() {
             </Select>
           </Field>
           <Field label="Teléfono">
-            <Input value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
+            <Input
+              type="tel"
+              placeholder="Ej: 11 4444 5555"
+              value={form.telefono}
+              onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+            />
+          </Field>
+          <Field label="Avisarme si deja de comprar">
+            <Select value={form.no_avisar ? "no" : "si"} onChange={(e) => setForm({ ...form, no_avisar: e.target.value === "no" })}>
+              <option value="si">Sí</option>
+              <option value="no">No</option>
+            </Select>
           </Field>
           <Field label="Dirección (texto libre)" full>
             <Input value={form.direccion} onChange={(e) => setForm({ ...form, direccion: e.target.value })} />
@@ -1309,14 +1365,18 @@ export function Ventas() {
         onChange={setTab}
         options={[
           { value: "pedidos", label: "Pedidos" },
+          { value: "delivery", label: "Delivery" },
           { value: "clientes", label: "Clientes" },
+          { value: "recompra", label: "Para escribirles" },
           { value: "precios", label: "Lista de precios" },
           { value: "entregas", label: "Entregas" },
           { value: "analitica", label: "Analítica de ventas" },
         ]}
       />
       {tab === "pedidos" && <PedidosTab />}
+      {tab === "delivery" && <DeliveryTab />}
       {tab === "clientes" && <ClientesTab />}
+      {tab === "recompra" && <RecompraTab />}
       {tab === "precios" && <ListaPreciosTab />}
       {tab === "entregas" && <EntregasTab />}
       {tab === "analitica" && <AnaliticaVentasTab />}

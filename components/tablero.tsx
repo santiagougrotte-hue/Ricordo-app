@@ -4,6 +4,7 @@
 // (SEGUIMIENTO_SEMANAL, PLAN_MASA_SEMANAL, SALDOS/FONDOS, MARGENES) pero pensadas para decidir
 // rápido: una pregunta por bloque, el número que la responde grande y el detalle debajo.
 
+import type { EstadoCajas } from "@/lib/medios-pago";
 import React, { useMemo, useState } from "react";
 import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid, ReferenceLine } from "recharts";
 import { AlertTriangle, CheckCircle2, CircleAlert } from "lucide-react";
@@ -325,6 +326,7 @@ export function CompraJueves({ plan, onAjustar }: { plan: PlanSemanal; onAjustar
 
 export function PlataPanel({
   caja,
+  cajas,
   disponibleReposicion,
   reinversion,
   seguridad,
@@ -333,6 +335,7 @@ export function PlataPanel({
   onVerFondos,
 }: {
   caja: number;
+  cajas: EstadoCajas;
   disponibleReposicion: number;
   reinversion: number;
   seguridad: number;
@@ -357,6 +360,25 @@ export function PlataPanel({
     >
       <div className={`text-[34px] leading-none ${NUM_BIG} ${caja >= 0 ? "text-text" : "text-red"}`}>{fARS(caja)}</div>
       <div className="mt-1.5 text-[12px] text-text3">Saldo de caja</div>
+      {cajas.conteo ? (
+        <dl className="mt-4 grid grid-cols-2 gap-3 text-[12px] text-text3">
+          <div>
+            <dt>Efectivo</dt>
+            <dd className={`mt-1 text-[18px] leading-none ${NUM_BIG} ${(cajas.efectivo ?? 0) < 0 ? "text-red" : "text-text"}`}>{fARS(cajas.efectivo ?? 0)}</dd>
+          </div>
+          <div>
+            <dt>Mercado Pago</dt>
+            <dd className={`mt-1 text-[18px] leading-none ${NUM_BIG} ${(cajas.transferencia ?? 0) < 0 ? "text-red" : "text-text"}`}>{fARS(cajas.transferencia ?? 0)}</dd>
+          </div>
+          {cajas.cantidad_sin_identificar > 0 && (
+            <p className="col-span-2 text-orange">
+              {cajas.cantidad_sin_identificar} movimiento{cajas.cantidad_sin_identificar === 1 ? "" : "s"} sin decir si fue efectivo o transferencia.
+            </p>
+          )}
+        </dl>
+      ) : (
+        <p className="mt-3 text-[12px] text-text2">Contá la plata en Finanzas → Tesorería para ver cuánto hay en efectivo y cuánto en Mercado Pago.</p>
+      )}
       {mesesPorSeparar.length > 0 && (
         <button onClick={onVerFondos} className="mt-4 w-full rounded-2xl bg-accent-dim px-3.5 py-3 text-left text-[12.5px] text-text hover:bg-accent/20">
           Falta separar la ganancia y las amortizaciones de {mesesPorSeparar.join(" y ")}.

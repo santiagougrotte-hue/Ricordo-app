@@ -262,7 +262,8 @@ export interface ClientesPeriodo {
  * "recurrente" = ya tenía al menos un pedido Entregado antes del período Y también compró dentro
  * de él. Nunca se basa en una fecha de alta manual del cliente — se deriva 100% de sus pedidos. */
 export function calcularClientesPeriodo(data: RicordoDataV2, desde: string, hasta: string): ClientesPeriodo {
-  const entregados = data.pedidos.filter((p) => p.estado === "Entregado");
+  // Las noches de delivery no son un cliente: quien compró queda del lado de la app.
+  const entregados = data.pedidos.filter((p) => p.estado === "Entregado" && !p.delivery);
   const primerPedidoPorCliente = new Map<string, string>();
   for (const p of entregados) {
     const actual = primerPedidoPorCliente.get(p.cliente_id);
@@ -273,7 +274,7 @@ export function calcularClientesPeriodo(data: RicordoDataV2, desde: string, hast
   const porCliente = new Map<string, { pedidos: Set<string>; cajas: number; total: number }>();
   for (const it of items) {
     const pedido = data.pedidos.find((p) => p.id === it.pedido_id);
-    if (!pedido) continue;
+    if (!pedido || pedido.delivery) continue;
     const acc = porCliente.get(pedido.cliente_id) ?? { pedidos: new Set<string>(), cajas: 0, total: 0 };
     acc.pedidos.add(pedido.id);
     if (esCaja(it)) acc.cajas += it.cantidad;

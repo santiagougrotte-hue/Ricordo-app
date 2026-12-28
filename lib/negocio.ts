@@ -6,7 +6,7 @@
 //   resultado neto = lo que quedó para tu sueldo − sueldo objetivo
 // (equivale a: margen después de la mano de obra − fijos − la parte fija del sueldo).
 
-import type { RicordoDataV2, ConfigNegocio, GastoAnotado } from "./types-v2";
+import type { RicordoDataV2, ConfigNegocio, GastoAnotado, MedioPago } from "./types-v2";
 import { calcularEerr, primerDiaMes, ultimoDiaMes } from "./calc-v2";
 
 export const CATEGORIAS_GASTO = [
@@ -189,6 +189,23 @@ export function estadoCostosFijosMes(data: RicordoDataV2, mes: number, anio: num
   };
 }
 
+/** Marca un costo fijo como pagado y guarda con qué y cuánto (el monto del costo puede cambiar después). */
+export function conPagoFijo(n: ConfigNegocio, clave: string, fecha: string, detalle: { medio: MedioPago; monto: number; nombre: string }): ConfigNegocio {
+  return {
+    ...n,
+    pagos_costos_fijos: { ...n.pagos_costos_fijos, [clave]: fecha },
+    pagos_costos_fijos_detalle: { ...n.pagos_costos_fijos_detalle, [clave]: detalle },
+  };
+}
+
+export function sinPagoFijo(n: ConfigNegocio, clave: string): ConfigNegocio {
+  const pagos = { ...n.pagos_costos_fijos };
+  const detalle = { ...n.pagos_costos_fijos_detalle };
+  delete pagos[clave];
+  delete detalle[clave];
+  return { ...n, pagos_costos_fijos: pagos, pagos_costos_fijos_detalle: detalle };
+}
+
 /** Lo que el negocio te debe por gastos que pagaste de tu bolsillo y todavía no te devolviste. */
 export function deudaConSanti(data: RicordoDataV2): { total: number; gastos: GastoAnotado[] } {
   const gastos = configNegocio(data).gastos.filter((g) => g.con === "bolsillo" && !g.reintegrado_el);
@@ -257,5 +274,22 @@ export function calcularEscenario(
     ganancia_local,
     inversion_total,
     meses_recupero: extra > 0 ? inversion_total / extra : null,
+  };
+}
+
+/** Lo que cambia mes a mes (nafta, publicidad…) no se estima: se promedia lo anotado en los últimos
+ * 3 meses cerrados, contando solo desde el primer mes con gastos cargados. */
+export function promedioGastos(data: RicordoDataV2, hoy: string): { meses: number; por_categoria: [string, number][] } {
+  const gastos = configNegocio(data).gastos.filter((g) => g.categoria !== CATEGORIA_MAQUINARIA);
+  const primero = gastos.map((g) => g.fecha.slice(0, 7)).sort()[0];
+  const [anio, mes] = hoy.split("-").map(Number);
+  const claves = [1, 2, 3]
+    .map((i) => new Date(Date.UTC(anio, mes - 1 - i, 1)).toISOString().slice(0, 7))
+    .filter((c) => primero && c >= primero);
+  const total = new Map<string, number>();
+  for (const g of gastos) if (claves.includes(g.fecha.slice(0, 7))) total.set(g.categoria, (total.get(g.categoria) ?? 0) + g.monto);
+  return {
+    meses: claves.length,
+    por_categoria: [...total].map(([c, m]): [string, number] => [c, Math.round(m / claves.length)]).sort((a, b) => b[1] - a[1]),
   };
 }

@@ -13,6 +13,21 @@ export type EstadoPedido = "Confirmado" | "Produccion" | "Entregado" | "Cancelad
 export type TipoInsumo = "ingrediente" | "packaging";
 export type EtapaReceta = "masa" | "relleno" | "salsa" | "terminacion" | "armado" | "packaging";
 export type TipoInventarioMovimiento = "compra" | "produccion" | "consumo" | "venta" | "conteo" | "ajuste" | "merma";
+/** Con qué se cobra o se paga. "Transferencia" es Mercado Pago (transferencia, QR, tarjeta). */
+export type MedioPago = "Efectivo" | "Transferencia";
+
+/** Santi contó la plata de verdad: cada caja arranca de acá. */
+export interface ConteoCaja {
+  id: string;
+  fecha: string;
+  /** Fecha y hora exactas, para ordenar dos conteos del mismo día. */
+  hecho_el: string;
+  efectivo: number;
+  transferencia: number;
+  /** Movimientos de ese mismo día que ya estaban cargados al contar (no se vuelven a sumar). */
+  ya_incluidos: string[];
+}
+
 export type TipoMovimientoFinanciero = "ingreso" | "egreso" | "transferencia";
 export type EstadoMovimientoFinanciero = "confirmado" | "pendiente";
 export type OperacionAjusteReceta = "sumar" | "restar" | "reemplazar";
@@ -109,6 +124,26 @@ export interface Pedido {
    * (texto libre): esto es la clave estructurada para agrupar. */
   cupon_codigo?: string;
   tipo_descuento?: TipoDescuento;
+  /** Venta hecha por una app de delivery (Taccy): una carga por noche con lo vendido de cada gusto.
+   * `total` es lo que pagaron los clientes; `comision` es lo que se quedan la app y Mercado Pago, así
+   * que lo que hay para cobrar es `total - comision` (ver `aCobrarPedido` en lib/delivery.ts). */
+  delivery?: VentaDelivery;
+}
+
+export interface VentaDelivery {
+  app: string;
+  /** Lo descontado en pesos. Arranca calculado y se corrige con lo que de verdad se acreditó. */
+  comision: number;
+}
+
+/** Condiciones de la app de delivery y precio publicado ahí de cada variante. */
+export interface ConfigDelivery {
+  app: string;
+  /** Porcentajes sin IVA: el IVA se suma aparte en el cálculo. */
+  comision_pct: number;
+  mercado_pago_pct: number;
+  dias_acreditacion: number;
+  precios: Record<string, number>;
 }
 
 export type TipoDescuento = "cupon" | "cliente_frecuente" | "manual";
@@ -269,6 +304,8 @@ export interface Insumo {
    * viejo, usado por Planificación para escalar por peso. */
   peso_unitario_g?: number;
   activo: boolean;
+  /** Último ítem de compra cuyo precio ya se tuvo en cuenta (aplicado o descartado) para el costeo. */
+  precio_revisado?: string;
 }
 
 /** Libro único de movimientos de inventario — el stock de cualquier insumo o producto terminado
@@ -431,6 +468,8 @@ export interface Configuracion {
    * suma todo el historial como antes (comportamiento previo a este campo). */
   fecha_saldo_inicial_caja: string | null;
   efectivo_en_mano: number;
+  /** Conteos de la plata real, en efectivo y en Mercado Pago (Finanzas → Tesorería → Caja). */
+  conteos_caja?: ConteoCaja[];
   /** `id` de pedido_item confirmados en la conciliación de Caja como intencionalmente sin cobrar. */
   conciliacion_ignorados: string[];
   apariencia: ConfiguracionApariencia;
@@ -444,6 +483,8 @@ export interface Configuracion {
   /** Parámetros del negocio, costos fijos ítem por ítem, gastos anotados, escenario del local y
    * fichas de costeo — antes en PARAMETROS, COSTOS_FIJOS, GASTOS, ESCENARIO_LOCAL y COSTEO_NUEVOS. */
   negocio?: ConfigNegocio;
+  /** Ventas por app de delivery (Ventas → Delivery). Sin cargar, usa las condiciones de Taccy. */
+  delivery?: ConfigDelivery;
 }
 
 export interface ItemCostoFijo {
@@ -456,6 +497,15 @@ export interface ItemCostoFijo {
   /** Las amortizaciones se separan en el fondo de reinversión; el resto se paga de la cuenta de costos fijos. */
   se_paga_desde: "costos_fijos" | "reinversion";
   nota?: string;
+  /** Si está, el costo se paga en dólares y los montos en pesos se recalculan solos con la cotización. */
+  monto_usd?: number;
+}
+
+export type TipoDolar = "tarjeta" | "oficial";
+export interface CotizacionDolar {
+  tipo: TipoDolar;
+  valor: number;
+  consultado_el: string;
 }
 
 export interface GastoAnotado {
@@ -467,6 +517,8 @@ export interface GastoAnotado {
   /** "bolsillo": lo pagaste vos y el negocio te lo debe hasta `reintegrado_el`. */
   con: "caja" | "bolsillo";
   reintegrado_el?: string;
+  /** Con qué salió la plata del negocio. Sin cargar (gastos viejos) = no se descuenta de la caja. */
+  medio?: MedioPago;
 }
 
 export interface FichaCosteo {
@@ -488,7 +540,12 @@ export interface ConfigNegocio {
   costos_fijos: ItemCostoFijo[];
   /** "AAAA-MM:itemId" → fecha en que se pagó ese costo fijo ese mes. */
   pagos_costos_fijos: Record<string, string>;
+  /** Misma clave: con qué se pagó, cuánto y qué era, tal como estaba ese día. */
+  pagos_costos_fijos_detalle?: Record<string, { medio: MedioPago; monto: number; nombre: string }>;
   gastos: GastoAnotado[];
+  /** Con qué dólar se pasan a pesos los costos en US$ (por defecto, tarjeta) y la última cotización. */
+  tipo_dolar?: TipoDolar;
+  dolar?: CotizacionDolar;
   escenario: {
     capacidad_casa: number;
     capacidad_local: number;
@@ -513,6 +570,10 @@ export interface MovimientoFondo {
   mes_origen?: string;
   /** Solo préstamos: fecha en que se devolvió. Sin fecha = todavía se debe. */
   devuelto_el?: string;
+  /** Lo devolvió la app sola porque el CMV ya tenía la plata, y falta pasarla de verdad de cuenta. */
+  falta_mover?: boolean;
+  /** Se deshizo una devolución automática: este préstamo se devuelve solo a mano. */
+  solo_a_mano?: boolean;
 }
 
 export interface ConfigFondos {
@@ -521,6 +582,8 @@ export interface ConfigFondos {
   pct_seguridad: number;
   /** Amortizaciones que se separan todos los meses para reponer equipos (van a reinversión). */
   amortizacion_mensual: number;
+  /** Plata que tiene que quedar siempre en CMV después de devolver un préstamo (por defecto, 0). */
+  minimo_cmv?: number;
   /** Meta del fondo de seguridad, en meses de costos fijos. */
   meses_meta_seguridad: number;
   /** Meta del fondo de reinversión (ej. la inversión para abrir el local). */

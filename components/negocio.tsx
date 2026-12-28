@@ -4,7 +4,7 @@
 // parámetros del negocio para Configuración. Reemplazan COSTOS_FIJOS, GASTOS, EERR_MENSUAL,
 // ESCENARIO_LOCAL y PARAMETROS de la planilla de Finanzas.
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Check, Plus, Trash2, Undo2 } from "lucide-react";
 import { useStoreV2 } from "@/lib/store-v2";
 import { usePeriod, MESES } from "@/lib/period";
@@ -21,15 +21,20 @@ import {
   calcularEscenario,
   claveMesN,
   configNegocio,
+  conPagoFijo,
+  sinPagoFijo,
   conNegocio,
   costosFijosMensuales,
   deudaConSanti,
   estadoCostosFijosMes,
+  promedioGastos,
   resultadoMes,
 } from "@/lib/negocio";
 import { calcularEquilibrioMes } from "@/lib/tablero";
 import { ventasPorGustoRef } from "@/lib/planificacion";
-import type { ConfigNegocio, ItemCostoFijo } from "@/lib/types-v2";
+import { aplicarCotizacion, buscarCotizacion, cotizacionVencida, enPesos, hayCostosEnDolares, NOMBRE_DOLAR } from "@/lib/dolar";
+import { MEDIOS } from "@/lib/medios-pago";
+import type { ConfigNegocio, ItemCostoFijo, MedioPago, TipoDolar } from "@/lib/types-v2";
 
 const hoyIso = () => new Date().toLocaleDateString("sv-SE");
 
@@ -64,6 +69,29 @@ function MontoEditable({ valor, onGuardar, ancho = "w-28" }: { valor: number; on
   );
 }
 
+/** Mantiene al día la cotización mientras la app está abierta. Si falla, queda la última guardada. */
+export function useDolarAlDia() {
+  const { data, setData, ready } = useStoreV2();
+  const tipo = configNegocio(data).tipo_dolar ?? "tarjeta";
+  const hayDolares = hayCostosEnDolares(data);
+  const vigente = configNegocio(data).dolar;
+  useEffect(() => {
+    if (!ready || !hayDolares) return;
+    let activo = true;
+    const revisar = async () => {
+      if (vigente && vigente.tipo === tipo && Date.now() - Date.parse(vigente.consultado_el) < 12 * 3600_000) return;
+      const c = await buscarCotizacion(tipo);
+      if (c && activo) setData((d) => (cotizacionVencida(d, Date.now()) ? aplicarCotizacion(d, c) : d));
+    };
+    void revisar();
+    const t = setInterval(revisar, 30 * 60_000);
+    return () => {
+      activo = false;
+      clearInterval(t);
+    };
+  }, [ready, hayDolares, tipo, vigente, setData]);
+}
+
 // --- Costos fijos y gastos -----------------------------------------------------------------------
 
 function CostosFijos() {
@@ -76,7 +104,14 @@ function CostosFijos() {
   const set = (cambio: (x: ConfigNegocio) => ConfigNegocio) => setData((d) => conNegocio(d, cambio));
   const editar = (id: string, campos: Partial<ItemCostoFijo>) =>
     set((x) => ({ ...x, costos_fijos: x.costos_fijos.map((c) => (c.id === id ? { ...c, ...campos } : c)) }));
-  const items = verLocal ? n.costos_fijos : n.costos_fijos.filter((c) => c.monto_casa > 0);
+  // Sin cotización todavía, se dejan los pesos que había hasta que llegue la primera.
+  const ponerDolares = (id: string, usd: number) => editar(id, { monto_usd: usd, ...(n.dolar ? enPesos(usd, n.dolar) : {}) });
+  function cargarEnDolares(c: ItemCostoFijo) {
+    const texto = window.prompt(`¿Cuántos dólares por mes te cobran de ${c.nombre}? Poné el número del resumen, con impuestos si los tiene.`);
+    const usd = Number((texto ?? "").replace(/[^0-9.,]/g, "").replace(",", "."));
+    if (usd > 0) ponerDolares(c.id, usd);
+  }
+  const items = verLocal ? n.costos_fijos : n.costos_fijos.filter((c) => c.monto_casa > 0 || c.monto_local === 0 || c.monto_usd != null);
 
   return (
     <Bloque
@@ -105,6 +140,22 @@ function CostosFijos() {
           <MontoEditable valor={n.saldo_cuenta_costos_fijos} onGuardar={(v) => set((x) => ({ ...x, saldo_cuenta_costos_fijos: v }))} />
         </span>
       </div>
+      {hayCostosEnDolares(data) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-[13px] text-text2">
+          <span role="status">
+            {n.dolar
+              ? `${NOMBRE_DOLAR[n.dolar.tipo]}: ${fARS(n.dolar.valor)}, actualizado el ${new Date(n.dolar.consultado_el).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+              : "Buscando la cotización… Si no aparece, revisá la conexión."}
+          </span>
+          <label className="flex items-center gap-2">
+            Se pagan con
+            <Select value={n.tipo_dolar ?? "tarjeta"} onChange={(e) => set((x) => ({ ...x, tipo_dolar: e.target.value as TipoDolar }))} style={{ width: 210 }}>
+              <option value="tarjeta">Tarjeta, en pesos</option>
+              <option value="oficial">Dólares propios</option>
+            </Select>
+          </label>
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-[12.5px] [font-variant-numeric:tabular-nums]">
           <thead>
@@ -132,9 +183,28 @@ function CostosFijos() {
                     <div className="px-1.5 text-[11.5px] text-text3">{c.categoria}</div>
                   </td>
                   <td className="px-2 py-2 text-right">
-                    <MontoEditable valor={c.monto_casa} onGuardar={(v) => editar(c.id, { monto_casa: v })} />
+                    {c.monto_usd != null ? (
+                      <>
+                        <span className="inline-flex items-center gap-1.5 text-text2">
+                          US$
+                          <MontoEditable valor={c.monto_usd} onGuardar={(v) => ponerDolares(c.id, v)} ancho="w-20" />
+                        </span>
+                        <div className="mt-1 text-[11.5px] text-text3">{n.dolar ? `= ${fARS(c.monto_casa)}` : "sin cotización"}</div>
+                      </>
+                    ) : (
+                      <MontoEditable valor={c.monto_casa} onGuardar={(v) => editar(c.id, { monto_casa: v })} />
+                    )}
+                    {!esAmortizacion && (
+                      <button
+                        onClick={() => (c.monto_usd != null ? editar(c.id, { monto_usd: undefined }) : cargarEnDolares(c))}
+                        className="mt-1 block w-full text-right text-[11.5px] text-accent hover:text-accent2"
+                      >
+                        {c.monto_usd != null ? "Pasar a pesos" : "Cargar en US$"}
+                      </button>
+                    )}
                   </td>
-                  {verLocal && (
+                  {verLocal && c.monto_usd != null && <td className="px-2 py-2 text-right text-text2">{fARS(c.monto_local)}</td>}
+                  {verLocal && c.monto_usd == null && (
                     <td className="px-2 py-2 text-right">
                       <MontoEditable valor={c.monto_local} onGuardar={(v) => editar(c.id, { monto_local: v })} />
                     </td>
@@ -148,30 +218,35 @@ function CostosFijos() {
                   <td className="px-2 py-2 text-center">
                     {esAmortizacion || c.monto_casa === 0 ? (
                       <span className="text-[11.5px] text-text3">—</span>
-                    ) : (
-                      <button
-                        aria-pressed={!!pagado}
-                        aria-label={pagado ? `Marcar ${c.nombre} como no pagado` : `Marcar ${c.nombre} como pagado`}
-                        onClick={() =>
-                          set((x) => {
-                            const pagos = { ...x.pagos_costos_fijos };
-                            if (pagos[`${clave}:${c.id}`]) delete pagos[`${clave}:${c.id}`];
-                            else pagos[`${clave}:${c.id}`] = hoyIso();
-                            return { ...x, pagos_costos_fijos: pagos };
-                          })
-                        }
-                        className={`inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border px-2 text-[11.5px] ${
-                          pagado ? "border-green/40 bg-green-dim text-green" : "border-border text-text3 hover:text-text"
-                        }`}
+                    ) : !pagado ? (
+                      <Select
+                        aria-label={`Pagar ${c.nombre} con`}
+                        value=""
+                        onChange={(e) => {
+                          const medio = e.target.value as MedioPago;
+                          if (medio) set((x) => conPagoFijo(x, `${clave}:${c.id}`, hoyIso(), { medio, monto: c.monto_casa, nombre: c.nombre }));
+                        }}
+                        style={{ width: 128 }}
                       >
-                        {pagado ? (
-                          <>
-                            <Check className="h-3.5 w-3.5" /> {fFechaCorta(pagado).slice(0, 5)}
-                          </>
-                        ) : (
-                          "Pagar"
+                        <option value="">Pagar con…</option>
+                        {MEDIOS.map((m) => (
+                          <option key={m}>{m}</option>
+                        ))}
+                      </Select>
+                    ) : (
+                      <>
+                        <button
+                          aria-label={`Marcar ${c.nombre} como no pagado`}
+                          title="Tocá para deshacer"
+                          onClick={() => set((x) => sinPagoFijo(x, `${clave}:${c.id}`))}
+                          className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-green/40 bg-green-dim px-2 text-[11.5px] text-green"
+                        >
+                          <Check className="h-3.5 w-3.5" /> {fFechaCorta(pagado).slice(0, 5)}
+                        </button>
+                        {n.pagos_costos_fijos_detalle?.[`${clave}:${c.id}`] && (
+                          <div className="mt-1 text-[11.5px] text-text3">{n.pagos_costos_fijos_detalle[`${clave}:${c.id}`].medio}</div>
                         )}
-                      </button>
+                      </>
                     )}
                   </td>
                   <td className="py-2 pl-2 text-right">
@@ -218,14 +293,21 @@ function Gastos() {
   const { mes, anio } = usePeriod();
   const { toast } = useToast();
   const n = configNegocio(data);
-  const [form, setForm] = useState({ fecha: hoyIso(), concepto: "", categoria: "Nafta y envíos", monto: "" as number | "", con: "caja" as "caja" | "bolsillo" });
+  const [form, setForm] = useState({ fecha: hoyIso(), concepto: "", categoria: "Nafta y envíos", monto: "" as number | "", con: "" as "" | MedioPago | "bolsillo" });
   const set = (cambio: (x: ConfigNegocio) => ConfigNegocio) => setData((d) => conNegocio(d, cambio));
   const delMes = n.gastos.filter((g) => g.fecha.startsWith(claveMesN(mes, anio))).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const deuda = deudaConSanti(data);
-  const valido = form.concepto.trim() && typeof form.monto === "number" && form.monto > 0;
+  const promedio = promedioGastos(data, hoyIso());
+  const valido = form.concepto.trim() && typeof form.monto === "number" && form.monto > 0 && form.con !== "";
 
   return (
     <Bloque titulo="Gastos" bajada="Lo que no es costo fijo ni compra de insumos: nafta, arreglos, una máquina. Se cargan uno por uno cuando pasan.">
+      {promedio.por_categoria.length > 0 && (
+        <p className="mb-4 text-[13px] text-text2">
+          Promedio por mes ({promedio.meses === 1 ? "último mes cerrado" : `últimos ${promedio.meses} meses cerrados`}):{" "}
+          {promedio.por_categoria.map(([c, m]) => `${c} ${fARS(m)}`).join(" · ")}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-3 rounded-2xl bg-surface2 p-4 sm:grid-cols-6">
         <label className="sm:col-span-2">
           <span className="mb-1.5 block text-[12px] text-text2">Concepto</span>
@@ -249,8 +331,10 @@ function Gastos() {
         </label>
         <label>
           <span className="mb-1.5 block text-[12px] text-text2">Lo pagué con</span>
-          <Select value={form.con} onChange={(e) => setForm({ ...form, con: e.target.value as "caja" | "bolsillo" })}>
-            <option value="caja">La caja del negocio</option>
+          <Select value={form.con} onChange={(e) => setForm({ ...form, con: e.target.value as typeof form.con })}>
+            <option value="">Elegí…</option>
+            <option value="Efectivo">Efectivo del negocio</option>
+            <option value="Transferencia">Mercado Pago del negocio</option>
             <option value="bolsillo">Mi bolsillo</option>
           </Select>
         </label>
@@ -260,13 +344,13 @@ function Gastos() {
               ? "Maquinaria no es gasto del mes: se descuenta del fondo de reinversión."
               : form.con === "bolsillo"
                 ? "El negocio te lo debe hasta que marques que te lo devolviste."
-                : "Entra al resultado del mes."}
+                : "Entra al resultado del mes y se descuenta de esa caja."}
           </p>
           <Button
             disabled={!valido}
             onClick={() => {
               if (!valido) return;
-              set((x) => ({ ...x, gastos: [...x.gastos, { id: uid("GAS"), fecha: form.fecha, concepto: form.concepto.trim(), categoria: form.categoria, monto: form.monto as number, con: form.con }] }));
+              set((x) => ({ ...x, gastos: [...x.gastos, { id: uid("GAS"), fecha: form.fecha, concepto: form.concepto.trim(), categoria: form.categoria, monto: form.monto as number, ...(form.con === "bolsillo" ? { con: "bolsillo" as const } : { con: "caja" as const, medio: form.con as MedioPago }) }] }));
               setForm({ ...form, concepto: "", monto: "" });
               toast("Gasto cargado");
             }}
@@ -293,19 +377,37 @@ function Gastos() {
                   <span className="block truncate text-text">{g.concepto}</span>
                   <span className="text-[12px] text-text3">
                     {fFechaCorta(g.fecha)}, {g.categoria}
+                    {g.con === "caja" && g.medio && `, ${g.medio.toLowerCase()}`}
                     {g.con === "bolsillo" && (g.reintegrado_el ? `, te lo devolviste el ${fFechaCorta(g.reintegrado_el)}` : ", de tu bolsillo")}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   <span className="font-semibold text-text [font-variant-numeric:tabular-nums]">{fARS(g.monto)}</span>
-                  {g.con === "bolsillo" && (
+                  {g.con === "bolsillo" && g.reintegrado_el && (
                     <Button
-                      variant={g.reintegrado_el ? "ghost" : "green"}
+                      variant="ghost"
                       size="sm"
-                      onClick={() => set((x) => ({ ...x, gastos: x.gastos.map((y) => (y.id === g.id ? { ...y, reintegrado_el: y.reintegrado_el ? undefined : hoyIso() } : y)) }))}
+                      aria-label="Deshacer la devolución"
+                      onClick={() => set((x) => ({ ...x, gastos: x.gastos.map((y) => (y.id === g.id ? { ...y, reintegrado_el: undefined, medio: undefined } : y)) }))}
                     >
-                      {g.reintegrado_el ? <Undo2 className="h-3.5 w-3.5" /> : "Me lo devolví"}
+                      <Undo2 className="h-3.5 w-3.5" />
                     </Button>
+                  )}
+                  {g.con === "bolsillo" && !g.reintegrado_el && (
+                    <Select
+                      aria-label={`Me devolví ${g.concepto} con`}
+                      value=""
+                      onChange={(e) => {
+                        const medio = e.target.value as MedioPago;
+                        if (medio) set((x) => ({ ...x, gastos: x.gastos.map((y) => (y.id === g.id ? { ...y, reintegrado_el: hoyIso(), medio } : y)) }));
+                      }}
+                      style={{ width: 150 }}
+                    >
+                      <option value="">Me lo devolví…</option>
+                      {MEDIOS.map((m) => (
+                        <option key={m}>{m}</option>
+                      ))}
+                    </Select>
                   )}
                   <button
                     aria-label={`Borrar ${g.concepto}`}

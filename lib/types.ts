@@ -106,6 +106,10 @@ export interface Cliente {
    * el mapa) — mientras no esté validada, no se puede confiar en latitud/longitud para rutas. */
   direccion_validada?: boolean;
   observaciones_entrega?: string;
+  /** Fecha (AAAA-MM-DD) en que se le escribió por última vez desde el aviso de recompra. */
+  ultimo_aviso?: string;
+  /** true = nunca aparece en el aviso de recompra (familia, pruebas, quien pidió que no le escriban). */
+  no_avisar?: boolean;
 }
 
 export type ComponenteReceta = "masa" | "relleno" | "packaging";
