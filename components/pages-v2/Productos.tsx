@@ -914,7 +914,7 @@ export function ProductosTab() {
         )}
       </Card>
 
-      {actual ? <FichaProducto productoId={actual} /> : <Card><EmptyState text="Elegí o creá un producto base." /></Card>}
+      {actual ? <FichaProducto key={actual} productoId={actual} /> : <Card><EmptyState text="Elegí o creá un producto base." /></Card>}
       </div>
 
       <Modal
