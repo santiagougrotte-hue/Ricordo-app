@@ -8,7 +8,7 @@ import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChar
 import { CheckCircle2, CircleAlert, Plus, Trash2 } from "lucide-react";
 import { useStoreV2 } from "@/lib/store-v2";
 import { uid } from "@/lib/id";
-import { calcularMargenPorItem, costoVariante, fARS, fNum, sumarDias } from "@/lib/calc-v2";
+import { calcularMargenPorItem, costoVariante, fARS, fNum, sumarDias, variantesEnVenta } from "@/lib/calc-v2";
 import { CHART_COLORS, CHART_FONT } from "@/lib/chart-colors";
 import { NUM_BIG } from "@/components/ds";
 import { Input, Select } from "@/components/ui";
@@ -38,8 +38,8 @@ export function MargenesObjetivoTab() {
   const hoy = hoyIso();
   const filas = useMemo(() => {
     const vendidas = vendidasPorMes(data, hoy);
-    return data.producto_variantes
-      .filter((v) => v.activo && v.precio_venta > 0)
+    return variantesEnVenta(data)
+      .filter((v) => v.precio_venta > 0)
       .map((v) => {
         const costo = costoVariante(data, v.id);
         const margen = v.precio_venta - costo;

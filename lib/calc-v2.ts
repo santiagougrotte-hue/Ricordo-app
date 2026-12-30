@@ -210,13 +210,20 @@ export interface VarianteSinFactor {
  * hay) no dependen de este factor y no se ven afectados. */
 export function variantesSinFactorReceta(data: RicordoDataV2): VarianteSinFactor[] {
   const resultado: VarianteSinFactor[] = [];
-  for (const v of data.producto_variantes.filter((variante) => variante.activo)) {
+  for (const v of variantesEnVenta(data)) {
     const compartida = data.recetas.find((r) => r.producto_id === v.producto_id);
     if (compartida && v.unidades_por_paquete == null) {
       resultado.push({ variante_id: v.id, variante_nombre: v.nombre });
     }
   }
   return resultado;
+}
+
+/** Lo que se vende hoy. Una presentación puede seguir marcada activa aunque su producto ya no se haga,
+ * así que hay que mirar las dos cosas. Los pedidos viejos no pasan por acá: siguen completos. */
+export function variantesEnVenta(data: RicordoDataV2): ProductoVariante[] {
+  const activos = new Set(data.productos.filter((p) => p.activo).map((p) => p.id));
+  return data.producto_variantes.filter((v) => v.activo && activos.has(v.producto_id));
 }
 
 export interface ProductoConVariantes {
@@ -1055,12 +1062,12 @@ export function calcularComprasCmvInventario(data: RicordoDataV2, desde: string,
       alertas.push({ severidad: "alta", mensaje: `El producto "${p.nombre}" no tiene ninguna receta cargada.` });
     }
   }
-  for (const v of data.producto_variantes.filter((variante) => variante.activo)) {
+  for (const v of variantesEnVenta(data)) {
     if (recetaEfectivaVariante(data, v).length === 0) {
       alertas.push({ severidad: "media", mensaje: `La variante "${v.nombre}" no resuelve ninguna receta (ni propia ni heredada del producto base).` });
     }
   }
-  for (const i of data.insumos.filter((ins) => ins.controla_stock)) {
+  for (const i of data.insumos.filter((ins) => ins.controla_stock && ins.activo)) {
     if (calcularStock(data, "insumo", i.id, hasta) < 0) alertas.push({ severidad: "alta", mensaje: `Stock negativo en el insumo "${i.nombre}".` });
   }
   for (const p of data.productos) {
@@ -1400,7 +1407,8 @@ export interface AlertaCanalInconsistente {
 
 export function detectarCanalInconsistente(data: RicordoDataV2): AlertaCanalInconsistente[] {
   const alertas: AlertaCanalInconsistente[] = [];
-  for (const v of data.producto_variantes) {
+  const dejados = new Set(data.productos.filter((p) => !p.activo).map((p) => p.id));
+  for (const v of data.producto_variantes.filter((x) => !dejados.has(x.producto_id))) {
     const nombre = v.nombre.toLowerCase();
     const diceMinorista = /\bminorista\b/.test(nombre);
     // "mayo" cubre el patrón real visto en los datos de ejemplo ("Calabaza al vacio mayo") — una

@@ -2,6 +2,7 @@
 // entidades principales de todos los módulos a la vez, sin duplicar ningún dato (lee directo de
 // RicordoDataV2, nunca arma un índice paralelo que pueda desincronizarse).
 
+import { variantesEnVenta } from "./calc-v2";
 import type { RicordoDataV2 } from "./types-v2";
 
 export type TipoResultadoBusqueda = "cliente" | "insumo" | "producto" | "proveedor" | "pedido";
@@ -43,17 +44,19 @@ export function buscarGlobal(data: RicordoDataV2, query: string, limite = 40): R
   }
 
   for (const i of data.insumos) {
+    if (!i.activo) continue;
     if (i.nombre.toLowerCase().includes(q)) {
       resultados.push({ tipo: "insumo", id: i.id, titulo: i.nombre, subtitulo: `Insumo · ${i.tipo}`, pagina: "inventario" });
     }
   }
 
   for (const p of data.productos) {
+    if (!p.activo) continue;
     if (p.nombre.toLowerCase().includes(q)) {
       resultados.push({ tipo: "producto", id: p.id, titulo: p.nombre, subtitulo: "Producto", pagina: "productos" });
     }
   }
-  for (const v of data.producto_variantes) {
+  for (const v of variantesEnVenta(data)) {
     if (v.nombre.toLowerCase().includes(q)) {
       const base = data.productos.find((p) => p.id === v.producto_id);
       resultados.push({ tipo: "producto", id: v.id, titulo: v.nombre, subtitulo: `Variante de ${base?.nombre ?? "(producto eliminado)"}`, pagina: "productos" });

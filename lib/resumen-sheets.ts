@@ -15,8 +15,7 @@ import {
   totalCobradoPedido,
   saldoCaja,
   sumarDias,
-  costoRealEnvioCalculado,
-} from "./calc-v2";
+  costoRealEnvioCalculado, variantesEnVenta } from "./calc-v2";
 import { calcularCuponesMes } from "./analitica-ventas";
 import { gramosRellenoPorUnidad, resumenRellenos, unidadesPorCajaStock, usaRellenoCocido } from "./rellenos";
 
@@ -533,8 +532,7 @@ export function resumenPreciosFormatosSheets(data: RicordoDataV2, mes: string): 
   const itemsDelMes = data.pedido_items.filter((i) => pedidosDelMesIds.has(i.pedido_id));
   const productoPorId = new Map(data.productos.map((p) => [p.id, p]));
 
-  const filas: FilaPrecioFormato[] = data.producto_variantes
-    .filter((v) => v.activo)
+  const filas: FilaPrecioFormato[] = variantesEnVenta(data)
     .map((v) => {
       const producto = productoPorId.get(v.producto_id);
       const costoTotal = costoVariante(data, v.id);

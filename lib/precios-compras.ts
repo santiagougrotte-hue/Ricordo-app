@@ -1,7 +1,7 @@
 /** El costeo sigue a las compras: el precio de cada insumo es el de su última compra. Los cambios
  * grandes no se aplican solos — suelen ser una unidad distinta (huevos por unidad contra precio por kg)
  * o cantidad y precio cargados al revés — y quedan para revisar. */
-import { recetaEfectivaVariante } from "./calc-v2";
+import { quitarCompra, recetaEfectivaVariante } from "./calc-v2";
 import { uid } from "./id";
 import type { CompraItem, Insumo, RicordoDataV2 } from "./types-v2";
 
@@ -85,6 +85,29 @@ export function usarPrecio(data: RicordoDataV2, p: Pick<PrecioPorRevisar, "item_
 
 export function dejarPrecioActual(data: RicordoDataV2, insumoId: string, itemId: string): RicordoDataV2 {
   return { ...data, insumos: data.insumos.map((i) => (i.id === insumoId ? { ...i, precio_revisado: itemId } : i)) };
+}
+
+/** Qué tiene de raro lo que se está cargando, comparado con el precio del costeo. */
+export function alertaDeCarga(insumo: Pick<Insumo, "precio_actual">, cantidad: number, precio: number): "al_reves" | "cambio_grande" | null {
+  if (!(insumo.precio_actual > 0) || !(precio > 0) || !(cantidad > 0) || cambioNormal(insumo.precio_actual, precio)) return null;
+  return cambioNormal(insumo.precio_actual, cantidad) ? "al_reves" : "cambio_grande";
+}
+
+/** Lo que se compra por unidad pero se costea por kilo (huevos): 180 huevos de 55 g a $183 son 9,9 kg a $3.333. */
+export function unidadesAKilos(unidades: number, precioPorUnidad: number, pesoG: number): { cantidad: number; precio_unitario: number } {
+  return { cantidad: (unidades * pesoG) / 1000, precio_unitario: (precioPorUnidad * 1000) / pesoG };
+}
+
+/** Borra una compra y devuelve el costeo de sus insumos al precio de la compra anterior. Si esa anterior
+ * también es rara, el precio no se toca y queda para revisar. */
+export function quitarCompraYPrecios(data: RicordoDataV2, compraId: string): RicordoDataV2 {
+  const items = new Set(data.compra_items.filter((i) => i.compra_id === compraId).map((i) => i.id));
+  const afectados = new Set(data.insumos.filter((i) => i.precio_revisado && items.has(i.precio_revisado)).map((i) => i.id));
+  const base = quitarCompra(data, compraId);
+  const sinRevisar: RicordoDataV2 = { ...base, insumos: base.insumos.map((i) => (afectados.has(i.id) ? { ...i, precio_revisado: undefined } : i)) };
+  return preciosPorRevisar(sinRevisar)
+    .filter((p) => afectados.has(p.insumo.id) && !p.dudoso)
+    .reduce((d, p) => usarPrecio(d, { ...p, insumo_id: p.insumo.id }, p.pagado), sinRevisar);
 }
 
 /** Aplica los cambios normales (los dudosos quedan para revisar). Con `compraId`, solo los de esa compra. */

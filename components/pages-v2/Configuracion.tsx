@@ -25,7 +25,7 @@ import {
   InfoRow,
 } from "@/components/ui";
 import { Modal } from "@/components/Modal";
-import { fNum, fARS } from "@/lib/calc-v2";
+import { fNum, fARS, variantesEnVenta } from "@/lib/calc-v2";
 import { PRESETS_ACENTO, hexValido, luminanciaRelativa, aparienciaEfectiva } from "@/lib/tema";
 import type { AmbitoCategoria, EstadoRevisionItem, RevisionItem, RicordoDocument, Tema } from "@/lib/types-v2";
 
@@ -123,8 +123,7 @@ function GeneralTab() {
             onChange={(e) => setUmbral("variante_salsa_adicional_id", e.target.value || undefined)}
           >
             <option value="">Sin configurar</option>
-            {data.producto_variantes
-              .filter((v) => v.activo)
+            {variantesEnVenta(data)
               .map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.nombre} — {fARS(v.precio_venta)}

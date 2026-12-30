@@ -9,7 +9,7 @@ import React, { useMemo, useState } from "react";
 import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid, ReferenceLine } from "recharts";
 import { AlertTriangle, CheckCircle2, CircleAlert } from "lucide-react";
 import { CHART_COLORS, CHART_FONT } from "@/lib/chart-colors";
-import { fARS, fNum } from "@/lib/calc-v2";
+import { fARS, fNum, variantesEnVenta } from "@/lib/calc-v2";
 import { Bar, NUM_BIG } from "@/components/ds";
 import { Select, Input } from "@/components/ui";
 import type { RicordoDataV2 } from "@/lib/types-v2";
@@ -462,8 +462,8 @@ type ModoSim = "precio" | "insumo";
 export function Simulador({ data, mes, anio, hoy }: { data: RicordoDataV2; mes: number; anio: number; hoy: string }) {
   const [modo, setModo] = useState<ModoSim>("precio");
   const variantes = useMemo(
-    () => data.producto_variantes.filter((v) => v.activo && v.precio_venta > 0).sort((a, b) => a.nombre.localeCompare(b.nombre)),
-    [data.producto_variantes]
+    () => variantesEnVenta(data).filter((v) => v.precio_venta > 0).sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    [data]
   );
   const insumos = useMemo(
     () => data.insumos.filter((i) => i.activo && i.precio_actual > 0).sort((a, b) => a.nombre.localeCompare(b.nombre)),

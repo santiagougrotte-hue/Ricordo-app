@@ -5,6 +5,7 @@ import { usePeriod } from "@/lib/period";
 import React, { useMemo, useState } from "react";
 import { useStoreV2 } from "@/lib/store-v2";
 import { preciosPorRevisar } from "@/lib/precios-compras";
+import { insumosElegibles } from "@/lib/insumos-uso";
 import { useRouter } from "@/lib/nav-context";
 import { useToast } from "@/lib/toast";
 import { uid } from "@/lib/id";
@@ -525,7 +526,7 @@ function FichaProducto({ productoId }: { productoId: string }) {
               onChange={(e) => setNuevoItem({ ...nuevoItem, insumo_id: e.target.value })}
             >
               <option value="">Insumo…</option>
-              {data.insumos.map((i) => (
+              {insumosElegibles(data).map((i) => (
                 <option key={i.id} value={i.id}>
                   {i.nombre}
                 </option>
@@ -622,7 +623,7 @@ function FichaProducto({ productoId }: { productoId: string }) {
               className="w-full sm:w-40"
             >
               <option value="">Insumo…</option>
-              {data.insumos.map((i) => (
+              {insumosElegibles(data).map((i) => (
                 <option key={i.id} value={i.id}>
                   {i.nombre}
                 </option>
@@ -701,7 +702,7 @@ function FichaProducto({ productoId }: { productoId: string }) {
             >
               <option value="">Producto…</option>
               {data.productos
-                .filter((p) => p.id !== productoId)
+                .filter((p) => p.activo && p.id !== productoId)
                 .map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nombre}
@@ -805,9 +806,12 @@ export function ProductosTab() {
   const [modalOpen, setModalOpen] = useState(false);
   const [nombreNuevo, setNombreNuevo] = useState("");
 
+  const [verInactivos, setVerInactivos] = useState(false);
+  const inactivos = data.productos.filter((p) => !p.activo).length;
+
   const productos = useMemo(
-    () => data.productos.filter((p) => !search || p.nombre.toLowerCase().includes(search.toLowerCase())),
-    [data.productos, search]
+    () => data.productos.filter((p) => (p.activo || verInactivos) && (!search || p.nombre.toLowerCase().includes(search.toLowerCase()))),
+    [data.productos, search, verInactivos]
   );
   const actual = seleccionado ?? productos[0]?.id ?? null;
   const alertasCanal = useMemo(() => detectarCanalInconsistente(data), [data]);
@@ -884,6 +888,11 @@ export function ProductosTab() {
           <EmptyState text="No hay productos cargados." />
         ) : (
           <div className="flex flex-col gap-1">
+            {inactivos > 0 && (
+              <Button size="sm" variant="ghost" className="order-last mt-2" onClick={() => setVerInactivos(!verInactivos)}>
+                {verInactivos ? "Ocultar los que no vendo" : `Ver los ${inactivos} que ya no vendo`}
+              </Button>
+            )}
             {productos.map((p) => (
               <div
                 key={p.id}
