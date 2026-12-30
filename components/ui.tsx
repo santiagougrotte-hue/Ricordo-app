@@ -5,16 +5,6 @@ import { Inbox, Search, type LucideIcon } from "lucide-react";
 
 type Color = "gold" | "green" | "red" | "blue" | "orange" | "purple" | "none";
 
-const colorBorder: Record<Color, string> = {
-  gold: "border-t-accent",
-  green: "border-t-green",
-  red: "border-t-red",
-  blue: "border-t-blue",
-  orange: "border-t-orange",
-  purple: "border-t-purple",
-  none: "border-t-border",
-};
-
 const colorValue: Record<Color, string> = {
   gold: "text-accent",
   green: "text-green",
@@ -27,7 +17,6 @@ const colorValue: Record<Color, string> = {
 
 export function Card({
   title,
-  color = "none",
   className = "",
   children,
   right,
@@ -40,11 +29,11 @@ export function Card({
 }) {
   return (
     <div
-      className={`rounded-[var(--radius-card)] border border-border ${colorBorder[color]} border-t-2 bg-surface p-[18px] shadow-[var(--shadow-card)] ${className}`}
+      className={`rounded-[var(--radius-card)] border border-border bg-surface p-[18px] shadow-[var(--shadow-card)] ${className}`}
     >
       {title && (
         <div className="mb-3.5 flex items-center justify-between">
-          <div className="text-[11px] font-bold uppercase tracking-[1.3px] text-text2">{title}</div>
+          <div className="text-[15px] font-semibold text-text">{title}</div>
           {right}
         </div>
       )}
@@ -68,10 +57,10 @@ export function KpiCard({
 }) {
   return (
     <div
-      className={`rounded-[var(--radius-card)] border border-border ${colorBorder[color]} border-t-2 bg-surface p-4 shadow-[var(--shadow-card)]`}
+      className={`rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-[var(--shadow-card)]`}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[10px] font-bold uppercase tracking-[1.2px] text-text2">{label}</div>
+        <div className="text-[13px] text-text2">{label}</div>
         {Icon && <Icon className={`h-[15px] w-[15px] shrink-0 stroke-[1.75] ${colorValue[color]}`} />}
       </div>
       <div
@@ -79,7 +68,7 @@ export function KpiCard({
       >
         {value}
       </div>
-      {sub && <div className="text-[11px] text-text3">{sub}</div>}
+      {sub && <div className="text-[12px] text-text3">{sub}</div>}
     </div>
   );
 }
@@ -106,7 +95,7 @@ export function StatGrid({ children }: { children: React.ReactNode }) {
 
 type BtnVariant = "primary" | "ghost" | "danger" | "green";
 const btnVariants: Record<BtnVariant, string> = {
-  primary: "bg-accent text-[#0d0d1a] hover:bg-accent2",
+  primary: "bg-accent text-[var(--on-accent)] hover:bg-accent2",
   ghost: "bg-transparent text-text2 border border-border hover:bg-surface2 hover:text-text",
   danger: "bg-red-dim text-red border border-red/20 hover:bg-red/20",
   green: "bg-green-dim text-green border border-green/20 hover:bg-green/20",
@@ -224,7 +213,7 @@ export function Field({
 }) {
   return (
     <div className={`flex flex-col gap-1.5 ${full ? "col-span-full" : ""}`}>
-      <label className="text-[11px] font-medium uppercase tracking-wide text-text3">{label}</label>
+      <label className="text-[12.5px] font-medium text-text2">{label}</label>
       {children}
     </div>
   );
@@ -262,7 +251,7 @@ export function Th({ children, title }: { children?: React.ReactNode; title?: st
   return (
     <th
       title={title}
-      className={`whitespace-nowrap border-b border-border px-3 py-2.5 text-left text-[10px] font-semibold uppercase tracking-[1.5px] text-text3 ${title ? "cursor-help decoration-dotted underline-offset-2 hover:underline" : ""}`}
+      className={`whitespace-nowrap border-b border-border px-3 py-2.5 text-left text-[12px] font-medium text-text3 ${title ? "cursor-help decoration-dotted underline-offset-2 hover:underline" : ""}`}
     >
       {children}
     </th>
@@ -324,17 +313,19 @@ export function FilterTabs({
   return (
     <div className="mb-4 flex flex-wrap gap-1">
       {options.map((o) => (
-        <div
+        <button
+          type="button"
           key={o.value}
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
+          className={`min-h-[36px] cursor-pointer rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
             value === o.value
               ? "border-accent/30 bg-accent-dim text-accent"
               : "border-border bg-surface2 text-text3 hover:text-text"
           }`}
         >
           {o.label}
-        </div>
+        </button>
       ))}
     </div>
   );

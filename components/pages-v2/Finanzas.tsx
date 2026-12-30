@@ -6,7 +6,6 @@ import { usePeriod, MESES } from "@/lib/period";
 import { useToast } from "@/lib/toast";
 import { uid } from "@/lib/id";
 import {
-  PageHeader,
   Card,
   Button,
   FilterTabs,
@@ -27,8 +26,6 @@ import {
 } from "@/components/ui";
 import { FondoReposicionCard } from "@/components/FondoReposicionCard";
 import { Modal } from "@/components/Modal";
-import { FondosTab } from "@/components/fondos";
-import { CostosGastosTab, EerrMensualTab, EscenarioLocalTab } from "@/components/negocio";
 import {
   fARS,
   fNum,
@@ -46,18 +43,16 @@ import {
   saldarComprasHistoricas,
 } from "@/lib/calc-v2";
 import type { EerrLinea, CuentaPorCobrar, CuentaPorPagar } from "@/lib/calc-v2";
-import { CajaTab } from "@/components/caja";
 import { MedioPagoSelector } from "@/components/medio-pago";
 import { normalizarMedio } from "@/lib/medios-pago";
 import type { MedioPago } from "@/lib/types-v2";
-import { useRouter } from "@/lib/nav-context";
 import { ResumenSheetsButton } from "./ResumenSheets";
 
 function nombreCategoria(data: ReturnType<typeof useStoreV2>["data"], id: string | undefined) {
   return data.categorias.find((c) => c.id === id)?.nombre ?? "—";
 }
 
-function IngresosEgresosTab() {
+export function IngresosEgresosTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [tipoFiltro, setTipoFiltro] = useState("todos");
@@ -156,7 +151,7 @@ const PREFIJOS_GASTO: Record<string, (sub: string) => string> = {
   "Gastos Financieros": (sub) => `Gastos Financieros — ${sub}`,
 };
 
-function GastosTab() {
+export function GastosTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
@@ -401,7 +396,7 @@ function GraficoFlujoMensual({ meses }: { meses: { label: string; entradas: numb
   );
 }
 
-function FlujoCajaTab() {
+export function FlujoCajaTab() {
   const { data } = useStoreV2();
   const { mes, anio } = usePeriod();
 
@@ -673,7 +668,7 @@ function hoyIso(): string {
   return new Date().toLocaleDateString("sv-SE");
 }
 
-function CuentasPorCobrarTab() {
+export function CuentasPorCobrarTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [cobrando, setCobrando] = useState<CuentaPorCobrar | null>(null);
@@ -901,7 +896,7 @@ function CuentasPorCobrarTab() {
   );
 }
 
-function CuentasPorPagarTab() {
+export function CuentasPorPagarTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [pagando, setPagando] = useState<CuentaPorPagar | null>(null);
@@ -1130,7 +1125,7 @@ function CuentasPorPagarTab() {
 
 // Máximo ~8 indicadores a propósito (pedido explícito de no llenar la pantalla de entrada con
 // indicadores secundarios) — todo lo demás se ve entrando a la pestaña correspondiente.
-function ResumenTab() {
+export function ResumenTab() {
   const { data } = useStoreV2();
   const { mes, anio } = usePeriod();
 
@@ -1159,60 +1154,6 @@ function ResumenTab() {
         <KpiCard label="Por pagar" value={fARS(porPagar)} color={porPagar > 0 ? "orange" : "green"} />
       </StatGrid>
       <FondoReposicionCard />
-    </div>
-  );
-}
-
-function TesoreriaTab() {
-  const [subtab, setSubtab] = useState("caja");
-  return (
-    <div>
-      <FilterTabs
-        value={subtab}
-        onChange={setSubtab}
-        options={[
-          { value: "caja", label: "Caja" },
-          { value: "movimientos", label: "Movimientos" },
-          { value: "porcobrar", label: "Por cobrar" },
-          { value: "porpagar", label: "Por pagar" },
-          { value: "gastos", label: "Gastos" },
-          { value: "flujo", label: "Flujo de caja" },
-        ]}
-      />
-      {subtab === "caja" && <CajaTab />}
-      {subtab === "movimientos" && <IngresosEgresosTab />}
-      {subtab === "porcobrar" && <CuentasPorCobrarTab />}
-      {subtab === "porpagar" && <CuentasPorPagarTab />}
-      {subtab === "gastos" && <GastosTab />}
-      {subtab === "flujo" && <FlujoCajaTab />}
-    </div>
-  );
-}
-
-export function Finanzas() {
-  const { tab: tabInicial } = useRouter();
-  const [tab, setTab] = useState(tabInicial ?? "resumen");
-  return (
-    <div>
-      <PageHeader title="Finanzas" sub="Resultados, costos fijos y gastos, fondos, escenario del local y tesorería" />
-      <FilterTabs
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "resumen", label: "Resumen" },
-          { value: "eerr", label: "Estado de resultados" },
-          { value: "costos", label: "Costos fijos y gastos" },
-          { value: "fondos", label: "Fondos" },
-          { value: "local", label: "Abrir un local" },
-          { value: "tesoreria", label: "Tesorería" },
-        ]}
-      />
-      {tab === "resumen" && <ResumenTab />}
-      {tab === "eerr" && <EerrMensualTab />}
-      {tab === "costos" && <CostosGastosTab />}
-      {tab === "fondos" && <FondosTab />}
-      {tab === "local" && <EscenarioLocalTab />}
-      {tab === "tesoreria" && <TesoreriaTab />}
     </div>
   );
 }

@@ -377,7 +377,7 @@ export function PlataPanel({
           )}
         </dl>
       ) : (
-        <p className="mt-3 text-[12px] text-text2">Contá la plata en Finanzas → Tesorería para ver cuánto hay en efectivo y cuánto en Mercado Pago.</p>
+        <p className="mt-3 text-[12px] text-text2">Contá la plata en Caja y gastos para ver cuánto hay en efectivo y cuánto en Mercado Pago.</p>
       )}
       {mesesPorSeparar.length > 0 && (
         <button onClick={onVerFondos} className="mt-4 w-full rounded-2xl bg-accent-dim px-3.5 py-3 text-left text-[12.5px] text-text hover:bg-accent/20">
@@ -507,7 +507,7 @@ export function Simulador({ data, mes, anio, hoy }: { data: RicordoDataV2; mes: 
               aria-selected={modo === m}
               onClick={() => setModo(m)}
               className={`min-h-[34px] rounded-full px-3.5 text-[12.5px] font-medium transition-colors ${
-                modo === m ? "bg-accent text-[#0d0d1a]" : "text-text2 hover:text-text"
+                modo === m ? "bg-accent text-[var(--on-accent)]" : "text-text2 hover:text-text"
               }`}
             >
               {label}

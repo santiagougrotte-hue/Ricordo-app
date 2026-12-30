@@ -22,7 +22,7 @@ export function GlobalSearchModal({ open, onClose }: { open: boolean; onClose: (
   }, [resultados]);
 
   function irA(r: ResultadoBusqueda) {
-    go(r.pagina);
+    go(r.pagina, r.tab);
     onClose();
     setQuery("");
   }

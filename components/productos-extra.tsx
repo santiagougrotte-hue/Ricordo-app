@@ -308,7 +308,7 @@ export function CosteoNuevoTab() {
   if (!ficha) {
     return (
       <Bloque titulo="Costeo de un producto nuevo" bajada="Simulá el costo y el precio mínimo de un producto antes de producirlo.">
-        <button onClick={nueva} className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-accent px-4 text-[13px] font-semibold text-[#0d0d1a] hover:bg-accent2">
+        <button onClick={nueva} className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-accent px-4 text-[13px] font-semibold text-[var(--on-accent)] hover:bg-accent2">
           <Plus className="h-4 w-4" /> Empezar una ficha
         </button>
       </Bloque>

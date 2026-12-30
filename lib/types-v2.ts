@@ -617,6 +617,8 @@ export interface ConfiguracionApariencia {
    * elegido a mano con el selector de color. */
   acento_preset: string;
   acento_hex: string;
+  /** true cuando la persona eligió la apariencia a mano (ver aparienciaEfectiva en lib/tema.ts). */
+  elegida?: boolean;
 }
 
 // --- Pendientes de revisión / legacy -----------------------------------------------------------

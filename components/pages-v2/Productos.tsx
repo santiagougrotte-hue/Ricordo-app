@@ -1,6 +1,5 @@
 "use client";
 
-import { MargenesObjetivoTab, MatrizBcgTab, CosteoNuevoTab } from "@/components/productos-extra";
 import { Simulador } from "@/components/tablero";
 import { usePeriod } from "@/lib/period";
 import React, { useMemo, useState } from "react";
@@ -10,10 +9,8 @@ import { useRouter } from "@/lib/nav-context";
 import { useToast } from "@/lib/toast";
 import { uid } from "@/lib/id";
 import {
-  PageHeader,
   Card,
   Button,
-  FilterTabs,
   TableWrap,
   Th,
   Td,
@@ -275,7 +272,7 @@ function FichaProducto({ productoId }: { productoId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <Card title="Datos del producto">
         <FormGrid>
           <Field label="Nombre" full>
@@ -800,7 +797,7 @@ function FichaProducto({ productoId }: { productoId: string }) {
   );
 }
 
-function ProductosTab() {
+export function ProductosTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -932,14 +929,14 @@ function ProductosTab() {
   );
 }
 
-function SimuladorPrecios() {
+export function SimuladorPrecios() {
   const { data } = useStoreV2();
   const { mes, anio } = usePeriod();
   return <Simulador data={data} mes={mes} anio={anio} hoy={new Date().toLocaleDateString("sv-SE")} />;
 }
 
 /** El costeo de esta pantalla no es confiable mientras haya precios pagados sin pasar. */
-function AvisoPrecios() {
+export function AvisoPrecios() {
   const { data } = useStoreV2();
   const router = useRouter();
   const cuantos = useMemo(() => preciosPorRevisar(data).filter((p) => p.productos.length > 0).length, [data]);
@@ -947,33 +944,7 @@ function AvisoPrecios() {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange/20 bg-orange-dim px-4 py-3 text-[13px] text-text">
       <span>{cuantos === 1 ? "Hay 1 insumo" : `Hay ${cuantos} insumos`} con un precio distinto al que pagaste. Los costos de abajo pueden estar mal.</span>
-      <Button size="sm" onClick={() => router.go("operaciones", "compras")}>Revisar precios</Button>
-    </div>
-  );
-}
-
-export function Productos() {
-  const [tab, setTab] = useState("productos");
-  return (
-    <div>
-      <PageHeader title="Productos" sub="Productos, recetas, márgenes, matriz BCG y costeo de productos nuevos" />
-      <AvisoPrecios />
-      <FilterTabs
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "productos", label: "Productos" },
-          { value: "costos", label: "Márgenes" },
-          { value: "bcg", label: "Matriz BCG" },
-          { value: "simulador", label: "Simulador de precios" },
-          { value: "nuevo", label: "Producto nuevo" },
-        ]}
-      />
-      {tab === "productos" && <ProductosTab />}
-      {tab === "costos" && <MargenesObjetivoTab />}
-      {tab === "bcg" && <MatrizBcgTab />}
-      {tab === "simulador" && <SimuladorPrecios />}
-      {tab === "nuevo" && <CosteoNuevoTab />}
+      <Button size="sm" onClick={() => router.go("compras")}>Revisar precios</Button>
     </div>
   );
 }

@@ -197,7 +197,7 @@ function AvisoPlata({ diferencia, contexto }: { diferencia: number; contexto: st
       <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-red" />
       <span>
         Faltan <strong>{fARS(-diferencia)}</strong> para {contexto}. Podés pedirlos prestados a tu sueldo o al fondo de reinversión y devolverlos a fin
-        de mes; anotá el préstamo en Finanzas.
+        de mes; anotá el préstamo en Resultados → Fondos.
       </span>
     </div>
   );
@@ -426,7 +426,7 @@ export function PlanificacionTab() {
             aria-selected={vista === v}
             onClick={() => setVista(v)}
             className={`min-h-[36px] rounded-full px-4 text-[13px] font-medium transition-colors ${
-              vista === v ? "bg-accent text-[#0d0d1a]" : "text-text2 hover:text-text"
+              vista === v ? "bg-accent text-[var(--on-accent)]" : "text-text2 hover:text-text"
             }`}
           >
             {label}

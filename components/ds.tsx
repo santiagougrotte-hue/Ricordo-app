@@ -210,7 +210,7 @@ export function Segmented({
           key={o.value}
           onClick={() => onChange(o.value)}
           className={`min-h-[36px] rounded-[calc(var(--radius-pill)-4px)] px-3 text-[12px] font-medium transition-colors ${
-            value === o.value ? "bg-accent text-[#0d0d1a]" : "text-text2 hover:text-text"
+            value === o.value ? "bg-accent text-[var(--on-accent)]" : "text-text2 hover:text-text"
           }`}
         >
           {o.label}
@@ -288,7 +288,7 @@ export function ActionBar({
         )}
         <button
           onClick={onPrimary}
-          className="min-h-[44px] flex-1 rounded-[var(--radius-pill)] bg-accent px-4 text-[13px] font-semibold text-[#0d0d1a] hover:bg-accent2"
+          className="min-h-[44px] flex-1 rounded-[var(--radius-pill)] bg-accent px-4 text-[13px] font-semibold text-[var(--on-accent)] hover:bg-accent2"
         >
           {primaryLabel}
         </button>

@@ -6,12 +6,10 @@ import { MedioPagoEtiqueta, MedioPagoSelector } from "@/components/medio-pago";
 import { normalizarMedio } from "@/lib/medios-pago";
 import type { MedioPago } from "@/lib/types-v2";
 import { useStoreV2 } from "@/lib/store-v2";
-import { useRouter } from "@/lib/nav-context";
 import { usePeriod } from "@/lib/period";
 import { useToast } from "@/lib/toast";
 import { uid } from "@/lib/id";
 import {
-  PageHeader,
   Card,
   Button,
   FilterTabs,
@@ -32,9 +30,7 @@ import {
 import { Modal } from "@/components/Modal";
 import { ORIGEN_CONSUMO_VENTA } from "@/lib/rellenos";
 import { aplicarEfectosPedido } from "@/lib/pedido-efectos";
-import { AnaliticaVentasTab } from "./AnaliticaVentas";
-import { RecompraTab } from "@/components/recompra";
-import { DeliveryTab, ModalNoche } from "@/components/delivery";
+import { ModalNoche } from "@/components/delivery";
 import { linkPedidosSellos, pedidosParaSellos } from "@/lib/sellos";
 import {
   fARS,
@@ -334,7 +330,7 @@ export function crearPedidoDesdeWeb(data: RicordoDataV2, pedidoWeb: PedidoWeb): 
   return out;
 }
 
-function PedidosTab() {
+export function PedidosTab() {
   const { data, setData } = useStoreV2();
   const { mes, anio } = usePeriod();
   const { toast } = useToast();
@@ -999,7 +995,7 @@ function clienteVacio(): Omit<Cliente, "id"> {
   };
 }
 
-function ClientesTab() {
+export function ClientesTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -1179,7 +1175,7 @@ function ClientesTab() {
         </div>
         <p className="mb-3 text-[12.5px] text-text3">
           Opcional. El autocompletado y el pin en el mapa se habilitan cuando se configure un proveedor de mapas
-          (Operaciones → Entregas). Por ahora se puede cargar a mano — la dirección de texto libre de arriba nunca se
+          (Pedidos → Entregas). Por ahora se puede cargar a mano — la dirección de texto libre de arriba nunca se
           borra ni se reemplaza automáticamente.
         </p>
         <FormGrid>
@@ -1242,7 +1238,7 @@ function ClientesTab() {
   );
 }
 
-function ListaPreciosTab() {
+export function ListaPreciosTab() {
   const { data } = useStoreV2();
   const [search, setSearch] = useState("");
   const grupos = useMemo(() => productosConVariantes(data), [data]);
@@ -1293,7 +1289,7 @@ function ListaPreciosTab() {
   );
 }
 
-function EntregasTab() {
+export function EntregasTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const clienteNombre = (id: string) => data.clientes.find((c) => c.id === id)?.nombre ?? "—";
@@ -1351,35 +1347,5 @@ function EntregasTab() {
         </TableWrap>
       )}
     </Card>
-  );
-}
-
-export function Ventas() {
-  const { tab: tabInicial } = useRouter();
-  const [tab, setTab] = useState(tabInicial ?? "pedidos");
-  return (
-    <div>
-      <PageHeader title="Ventas" sub="Pedidos, clientes, lista de precios y entregas" />
-      <FilterTabs
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "pedidos", label: "Pedidos" },
-          { value: "delivery", label: "Delivery" },
-          { value: "clientes", label: "Clientes" },
-          { value: "recompra", label: "Para escribirles" },
-          { value: "precios", label: "Lista de precios" },
-          { value: "entregas", label: "Entregas" },
-          { value: "analitica", label: "Analítica de ventas" },
-        ]}
-      />
-      {tab === "pedidos" && <PedidosTab />}
-      {tab === "delivery" && <DeliveryTab />}
-      {tab === "clientes" && <ClientesTab />}
-      {tab === "recompra" && <RecompraTab />}
-      {tab === "precios" && <ListaPreciosTab />}
-      {tab === "entregas" && <EntregasTab />}
-      {tab === "analitica" && <AnaliticaVentasTab />}
-    </div>
   );
 }
