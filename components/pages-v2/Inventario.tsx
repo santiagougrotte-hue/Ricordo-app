@@ -28,6 +28,8 @@ import { fARS, fNum, calcularStock, valorStockInsumos, categoriasPorAmbito, insu
 import { unidadesPorCajaStock } from "@/lib/rellenos";
 import { calcularAlertasStock } from "@/lib/ia-stock";
 import { ultimasCompras } from "@/lib/precios-compras";
+import { dejarDeUsar, insumosSinUso, usosEnProductosActivos, volverAUsar } from "@/lib/insumos-uso";
+import { fFechaCorta } from "@/lib/calc";
 import type { SeveridadAlerta } from "@/lib/ia-stock";
 import type { Insumo, TipoInsumo, TipoInventarioMovimiento, TipoItemStock, RicordoDataV2 } from "@/lib/types-v2";
 
@@ -65,9 +67,15 @@ export function MateriasPrimasTab() {
 
   const valorStock = valorStockInsumos(data);
   const bajoMinimo = insumosBajoMinimo(data);
-  const sinStockControlado = data.insumos.filter((i) => !i.controla_stock).length;
+  const sinStockControlado = data.insumos.filter((i) => i.activo && !i.controla_stock).length;
+  const [limpiando, setLimpiando] = useState<Set<string> | null>(null);
+  const [precioAMano, setPrecioAMano] = useState(false);
+  const usos = useMemo(() => usosEnProductosActivos(data), [data]);
+  const sinUso = useMemo(() => insumosSinUso(data), [data]);
+  const dejados = useMemo(() => data.insumos.filter((i) => !i.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)), [data.insumos]);
+  const compraDelEditado = editando ? ultimasCompras(data).get(editando) : undefined;
   const insumosControlados = useMemo(
-    () => [...data.insumos.filter((i) => i.controla_stock)].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    () => [...data.insumos.filter((i) => i.activo && i.controla_stock)].sort((a, b) => a.nombre.localeCompare(b.nombre)),
     [data.insumos]
   );
 
@@ -77,7 +85,7 @@ export function MateriasPrimasTab() {
   const filasInsumos = useMemo(
     () =>
       data.insumos
-        .filter((i) => mostrarTodos || i.controla_stock)
+        .filter((i) => i.activo && (mostrarTodos || i.controla_stock))
         .filter((i) => filtro === "todos" || filtro === i.tipo)
         .filter((i) => !search || i.nombre.toLowerCase().includes(search.toLowerCase()))
         .map((i) => ({ tipo: "insumo" as const, id: i.id, nombre: i.nombre, sub: i.tipo, unidad: i.unidad, stock: calcularStock(data, "insumo", i.id), insumo: i })),
@@ -92,6 +100,7 @@ export function MateriasPrimasTab() {
   function abrirEdicion(i: Insumo) {
     setEditando(i.id);
     setForm({ ...i });
+    setPrecioAMano(false);
     setModalOpen(true);
   }
   function guardar() {
@@ -115,6 +124,11 @@ export function MateriasPrimasTab() {
 
   function abrirConteo(insumo: Insumo, stockActual: number) {
     setContando({ insumo, cantidad: Math.round(stockActual * 100) / 100 });
+  }
+
+  function sacar(ids: string[]) {
+    setData((d) => dejarDeUsar(d, ids));
+    toast(ids.length === 1 ? "Listo, ya no aparece en las listas" : `${ids.length} insumos ya no aparecen en las listas`);
   }
 
   // Igual que el conteo de productos terminados: resetea el stock calculado a la fecha de hoy al
@@ -209,6 +223,11 @@ export function MateriasPrimasTab() {
           <Button size="sm" variant="ghost" onClick={abrirEditarMinimos}>
             Editar mínimos
           </Button>
+          {(sinUso.length > 0 || dejados.length > 0) && (
+            <Button size="sm" variant="ghost" onClick={() => setLimpiando(new Set())}>
+              Insumos que no uso
+            </Button>
+          )}
           <Button onClick={abrirNuevo}>+ Nuevo insumo</Button>
         </div>
       </div>
@@ -319,6 +338,11 @@ export function MateriasPrimasTab() {
                           <Button size="sm" variant="ghost" onClick={() => abrirFusion(f.insumo!)}>
                             Fusionar con otro
                           </Button>
+                          {!usos.has(f.id) && (
+                            <Button size="sm" variant="ghost" onClick={() => sacar([f.id])}>
+                              No lo uso más
+                            </Button>
+                          )}
                         </>
                       )}
                     </Td>
@@ -331,6 +355,71 @@ export function MateriasPrimasTab() {
           </Card>
         </>
       )}
+
+      <Modal
+        open={limpiando != null}
+        onClose={() => setLimpiando(null)}
+        title="Insumos que no uso"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setLimpiando(null)}>
+              Cerrar
+            </Button>
+            <Button
+              disabled={!limpiando?.size}
+              onClick={() => {
+                sacar([...(limpiando ?? [])]);
+                setLimpiando(null);
+              }}
+            >
+              Sacar {limpiando?.size || ""} de las listas
+            </Button>
+          </>
+        }
+      >
+        {limpiando && (
+          <div className="space-y-5">
+            <div>
+              <p className="mb-2.5 text-[12.5px] text-text3">
+                No están en la receta ni en el packaging de nada que vendas hoy. Marcá los que quieras sacar: las compras viejas no se borran y los podés traer de vuelta.
+              </p>
+              {sinUso.length === 0 && <EmptyState text="Todos los insumos están en uso." />}
+              <div className="grid gap-x-4 sm:grid-cols-2">
+                {sinUso.map((i) => (
+                  <label key={i.id} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[13.5px] text-text">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[var(--color-accent)]"
+                      checked={limpiando.has(i.id)}
+                      onChange={() => {
+                        const s = new Set(limpiando);
+                        if (!s.delete(i.id)) s.add(i.id);
+                        setLimpiando(s);
+                      }}
+                    />
+                    {i.nombre.trim()}
+                  </label>
+                ))}
+              </div>
+            </div>
+            {dejados.length > 0 && (
+              <div>
+                <div className="mb-1 text-[13px] font-semibold text-text">Los que ya sacaste ({dejados.length})</div>
+                <ul className="divide-y divide-border">
+                  {dejados.map((i) => (
+                    <li key={i.id} className="flex items-center justify-between gap-3 py-1.5 text-[13.5px] text-text">
+                      {i.nombre.trim()}
+                      <Button size="sm" variant="ghost" onClick={() => setData((d) => volverAUsar(d, i.id))}>
+                        Volver a usar
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={fusionando != null}
@@ -359,7 +448,7 @@ export function MateriasPrimasTab() {
               <Select value={fusionando.destinoId} onChange={(e) => setFusionando({ ...fusionando, destinoId: e.target.value })}>
                 <option value="">Seleccionar…</option>
                 {data.insumos
-                  .filter((i) => i.id !== fusionando.insumo.id)
+                  .filter((i) => i.activo && i.id !== fusionando.insumo.id)
                   .sort((a, b) => a.nombre.localeCompare(b.nombre))
                   .map((i) => (
                     <option key={i.id} value={i.id}>
@@ -433,9 +522,33 @@ export function MateriasPrimasTab() {
           <Field label="Unidad">
             <Input value={form.unidad} onChange={(e) => setForm({ ...form, unidad: e.target.value })} />
           </Field>
-          <Field label="Precio actual">
-            <Input type="number" value={form.precio_actual} onChange={(e) => setForm({ ...form, precio_actual: Number(e.target.value) })} />
+          <Field label={`Precio del costeo${form.unidad.trim() ? ` por ${form.unidad.trim()}` : ""}`}>
+            <Input
+              type="number"
+              value={form.precio_actual}
+              disabled={!!compraDelEditado && !precioAMano}
+              onChange={(e) => setForm({ ...form, precio_actual: Number(e.target.value) })}
+            />
+            {compraDelEditado && (
+              <p className="mt-1.5 text-[12px] text-text3">
+                Se actualiza al cargar una compra. La última fue el {fFechaCorta(compraDelEditado.fecha)}, a {fARS(compraDelEditado.item.precio_unitario)}.{" "}
+                {!precioAMano && (
+                  <button type="button" className="font-medium text-accent underline" onClick={() => setPrecioAMano(true)}>
+                    Corregirlo a mano
+                  </button>
+                )}
+              </p>
+            )}
           </Field>
+          {/^(kg|kilo|kilos)$/i.test(form.unidad.trim()) && (
+            <Field label="Gramos de cada uno, si lo comprás por unidad (huevos)">
+              <Input
+                type="number"
+                value={form.peso_unitario_g ?? ""}
+                onChange={(e) => setForm({ ...form, peso_unitario_g: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })}
+              />
+            </Field>
+          )}
           <Field label="Stock mínimo">
             <Input
               type="number"
@@ -577,7 +690,7 @@ export function MovimientosTab() {
           <Field label="Ítem">
             <Select value={form.item_id} onChange={(e) => setForm({ ...form, item_id: e.target.value })}>
               <option value="">Seleccionar…</option>
-              {(form.item_tipo === "insumo" ? data.insumos.filter((i) => i.controla_stock) : data.productos.filter((p) => p.activo)).map((x) => (
+              {(form.item_tipo === "insumo" ? data.insumos.filter((i) => i.activo && i.controla_stock) : data.productos.filter((p) => p.activo)).map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.nombre}
                 </option>

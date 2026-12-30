@@ -16,8 +16,7 @@ import {
   mesAnterior,
   primerDiaMes,
   ultimoDiaMes,
-  sumarDias,
-} from "./calc-v2";
+  sumarDias, variantesEnVenta } from "./calc-v2";
 import { calcularAlertasStock, type AlertaStockInsumo } from "./ia-stock";
 import { claseInsumoImport } from "./resumen-sheets";
 import { configNegocio, costosFijosMensuales, gastosDelMes } from "./negocio";
@@ -289,8 +288,7 @@ export function simularCambios(data: RicordoDataV2, cambios: CambiosSimulacion, 
   const insumosCambiados = new Set(Object.keys(cambios.insumos ?? {}));
 
   const filas: FilaSimulacion[] = [];
-  for (const v of data.producto_variantes) {
-    if (!v.activo) continue;
+  for (const v of variantesEnVenta(data)) {
     const tocaPrecio = precios[v.id] != null;
     const tocaInsumo =
       insumosCambiados.size > 0 && recetaEfectivaVariante(data, v).some((it) => insumosCambiados.has(it.insumo_id));

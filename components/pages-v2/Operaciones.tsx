@@ -43,16 +43,19 @@ import {
   usaRellenoCocido,
   usaRellenoPorUnidad,
 } from "@/lib/rellenos";
-import { fARS, fNum, deshacerSaldoHistoricoCompra, quitarCompra } from "@/lib/calc-v2";
-import { aplicarPreciosNormales } from "@/lib/precios-compras";
+import { fARS, fNum, deshacerSaldoHistoricoCompra } from "@/lib/calc-v2";
+import { alertaDeCarga, aplicarPreciosNormales, quitarCompraYPrecios, unidadesAKilos } from "@/lib/precios-compras";
+import { insumosElegibles } from "@/lib/insumos-uso";
 import { PreciosPorRevisar } from "@/components/precios-compras";
-import type { EstadoPagoCompra, RicordoDataV2 } from "@/lib/types-v2";
+import type { EstadoPagoCompra, Insumo, RicordoDataV2 } from "@/lib/types-v2";
 import type { Proveedor } from "@/lib/types";
 
 interface ItemCompraForm {
   insumo_id: string;
   cantidad: number;
   precio_unitario: number;
+  /** Cargado en unidades (huevos) aunque el insumo se costee por kilo. */
+  en_unidades?: boolean;
 }
 function itemCompraVacio(): ItemCompraForm {
   return { insumo_id: "", cantidad: 0, precio_unitario: 0 };
@@ -85,6 +88,11 @@ export function ComprasTab() {
   function quitarItem(idx: number) {
     setForm((f) => ({ ...f, items: f.items.filter((_, i) => i !== idx) }));
   }
+  /** Lo que se guarda: siempre en la unidad con la que se costea el insumo. */
+  function enUnidadDeCosteo(it: ItemCompraForm): { cantidad: number; precio_unitario: number } {
+    const peso = data.insumos.find((i) => i.id === it.insumo_id)?.peso_unitario_g;
+    return it.en_unidades && peso ? unidadesAKilos(it.cantidad, it.precio_unitario, peso) : { cantidad: it.cantidad, precio_unitario: it.precio_unitario };
+  }
   const total = form.items.reduce((acc, i) => acc + i.cantidad * i.precio_unitario, 0);
 
   function guardar() {
@@ -92,7 +100,7 @@ export function ComprasTab() {
       toast("Elegí un proveedor", "error");
       return;
     }
-    const itemsValidos = form.items.filter((i) => i.insumo_id && i.cantidad > 0);
+    const itemsValidos = form.items.filter((i) => i.insumo_id && i.cantidad > 0).map((i) => ({ ...i, ...enUnidadDeCosteo(i) }));
     if (itemsValidos.length === 0) {
       toast("Agregá al menos un insumo", "error");
       return;
@@ -152,8 +160,8 @@ export function ComprasTab() {
   }
 
   function eliminar(compraId: string) {
-    if (!window.confirm("¿Eliminar esta compra? También revierte el stock que sumó y cualquier pago que tenga cargado.")) return;
-    setData((d) => quitarCompra(d, compraId));
+    if (!window.confirm("¿Eliminar esta compra? También revierte el stock que sumó, los pagos que tenga cargados y el precio de sus insumos vuelve al de la compra anterior.")) return;
+    setData((d) => quitarCompraYPrecios(d, compraId));
     toast("Compra eliminada");
   }
 
@@ -322,9 +330,9 @@ export function ComprasTab() {
           {form.items.map((it, idx) => (
             <div key={idx} className="mb-2 flex flex-wrap items-end gap-2 rounded-md border border-border bg-surface2/40 p-2.5">
               <div className="w-full sm:w-auto sm:flex-[2]">
-                <Select value={it.insumo_id} onChange={(e) => actualizarItem(idx, { insumo_id: e.target.value })}>
+                <Select value={it.insumo_id} onChange={(e) => actualizarItem(idx, { insumo_id: e.target.value, en_unidades: !!data.insumos.find((i) => i.id === e.target.value)?.peso_unitario_g })}>
                   <option value="">Insumo…</option>
-                  {data.insumos.map((i) => (
+                  {insumosElegibles(data).map((i) => (
                     <option key={i.id} value={i.id}>
                       {i.nombre}
                     </option>
@@ -343,6 +351,12 @@ export function ComprasTab() {
               <button onClick={() => quitarItem(idx)} disabled={form.items.length === 1} className="text-red hover:text-red/70 disabled:opacity-30">
                 <X className="h-4 w-4" />
               </button>
+              <DetalleItemCompra
+                insumo={data.insumos.find((i) => i.id === it.insumo_id)}
+                item={it}
+                final={enUnidadDeCosteo(it)}
+                onChange={(patch) => actualizarItem(idx, patch)}
+              />
             </div>
           ))}
           <div className="mt-2 flex justify-end text-sm">
@@ -351,6 +365,56 @@ export function ComprasTab() {
           </div>
         </div>
       </Modal>
+    </div>
+  );
+}
+
+/** Debajo de cada insumo de la compra: en qué unidad va, y cómo queda el precio del costeo al guardar. */
+function DetalleItemCompra({
+  insumo,
+  item,
+  final,
+  onChange,
+}: {
+  insumo?: Insumo;
+  item: ItemCompraForm;
+  final: { cantidad: number; precio_unitario: number };
+  onChange: (patch: Partial<ItemCompraForm>) => void;
+}) {
+  if (!insumo) return null;
+  const unidad = insumo.unidad.trim().toLowerCase();
+  const alerta = alertaDeCarga(insumo, final.cantidad, final.precio_unitario);
+  const pct = insumo.precio_actual > 0 && final.precio_unitario > 0 ? Math.round((final.precio_unitario / insumo.precio_actual - 1) * 100) : null;
+  return (
+    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-text3" aria-live="polite">
+      {insumo.peso_unitario_g ? (
+        <Select
+          aria-label={`Cómo compraste ${insumo.nombre.trim()}`}
+          value={item.en_unidades ? "unidades" : "costeo"}
+          onChange={(e) => onChange({ en_unidades: e.target.value === "unidades" })}
+          style={{ width: 170, padding: "4px 8px" }}
+        >
+          <option value="unidades">Cantidad en unidades</option>
+          <option value="costeo">Cantidad en {unidad}</option>
+        </Select>
+      ) : (
+        <span>Cantidad en {unidad}, precio por {unidad}.</span>
+      )}
+      {final.precio_unitario > 0 && (
+        <span>
+          Costeo: {insumo.precio_actual > 0 ? fARS(insumo.precio_actual) : "sin precio"} → <b className="text-text">{fARS(final.precio_unitario)}</b> por {unidad}
+          {pct !== null && ` (${pct > 0 ? "+" : ""}${pct}%)`}
+        </span>
+      )}
+      {alerta === "al_reves" && (
+        <span className="flex flex-wrap items-center gap-2 font-medium text-orange">
+          Parece que cantidad y precio están al revés.
+          <Button size="sm" variant="ghost" onClick={() => onChange({ cantidad: item.precio_unitario, precio_unitario: item.cantidad })}>
+            Darlos vuelta
+          </Button>
+        </span>
+      )}
+      {alerta === "cambio_grande" && <span className="font-medium text-orange">Cambia mucho: revisá la unidad. Si lo guardás así, el costeo no se mueve hasta que lo confirmes.</span>}
     </div>
   );
 }

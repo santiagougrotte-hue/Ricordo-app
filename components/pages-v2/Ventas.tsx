@@ -443,7 +443,7 @@ export function PedidosTab() {
   // variante activa en este canal, el selector lo siga mostrando (marcado aparte) en vez de
   // quedar vacío — sin eso, nunca se podría abrir esa fila para revisarla o borrarla.
   function saboresDelCanal(canal: Canal, incluirProductoId?: string) {
-    const base = data.productos.filter((p) => data.producto_variantes.some((v) => v.activo && v.producto_id === p.id && v.canal === canal));
+    const base = data.productos.filter((p) => p.activo && data.producto_variantes.some((v) => v.activo && v.producto_id === p.id && v.canal === canal));
     if (incluirProductoId && !base.some((p) => p.id === incluirProductoId)) {
       const extra = data.productos.find((p) => p.id === incluirProductoId);
       if (extra) return [...base, extra];
@@ -1241,7 +1241,7 @@ export function ClientesTab() {
 export function ListaPreciosTab() {
   const { data } = useStoreV2();
   const [search, setSearch] = useState("");
-  const grupos = useMemo(() => productosConVariantes(data), [data]);
+  const grupos = useMemo(() => productosConVariantes(data).filter((g) => g.producto.activo).map((g) => ({ ...g, variantes: g.variantes.filter((v) => v.activo) })), [data]);
 
   return (
     <div>
