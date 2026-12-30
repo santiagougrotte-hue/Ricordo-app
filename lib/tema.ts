@@ -3,6 +3,8 @@
 // colores semánticos (verde/rojo/naranja de éxito/error/atención), que son variables CSS
 // separadas en app/globals.css y no se leen ni se escriben desde acá.
 
+import type { ConfiguracionApariencia } from "./types-v2";
+
 export interface PresetAcento {
   id: string;
   nombre: string;
@@ -13,7 +15,8 @@ export interface PresetAcento {
  * globals.css) para que un acento "Verde" o "Rojo" no se confunda visualmente con un estado de
  * éxito/error — son paletas separadas a propósito. */
 export const PRESETS_ACENTO: PresetAcento[] = [
-  { id: "violeta", nombre: "Violeta (original)", hex: "#8b5cf6" },
+  { id: "ricordo", nombre: "Rojo Ricordo", hex: "#c62e28" },
+  { id: "violeta", nombre: "Violeta", hex: "#8b5cf6" },
   { id: "azul", nombre: "Azul", hex: "#2563eb" },
   { id: "verde", nombre: "Verde", hex: "#16a34a" },
   { id: "naranja", nombre: "Naranja", hex: "#c2410c" },
@@ -69,11 +72,21 @@ export function luminanciaRelativa(hex: string): number {
 }
 
 export interface VariantesAcento {
+  /** Color del texto que va encima del acento (botones). */
+  onAccent: string;
   accent: string;
   accent2: string;
   accentDim: string;
 }
 
 export function derivarVariantesAcento(hex: string): VariantesAcento {
-  return { accent: hex, accent2: aclararHex(hex, 0.18), accentDim: hexARgba(hex, 0.14) };
+  return { onAccent: luminanciaRelativa(hex) > 0.3 ? "#1d1b1a" : "#ffffff", accent: hex, accent2: aclararHex(hex, 0.18), accentDim: hexARgba(hex, 0.14) };
+}
+
+/** Lo que se ve en pantalla. Mientras nadie haya elegido nada en Configuración → Apariencia, los
+ * datos guardados traen el valor de fábrica viejo (oscuro y violeta): ahí vale el diseño nuevo, sin
+ * tocar los datos. Apenas se elige algo queda `elegida` y se respeta siempre. */
+export function aparienciaEfectiva(a: ConfiguracionApariencia): ConfiguracionApariencia {
+  const deFabrica = !a.elegida && a.tema === "oscuro" && a.acento_preset === "violeta";
+  return deFabrica ? { ...a, tema: "claro", acento_preset: "ricordo", acento_hex: "#c62e28" } : a;
 }

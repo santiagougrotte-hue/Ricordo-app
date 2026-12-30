@@ -7,7 +7,7 @@
 
 import { useEffect } from "react";
 import { useStoreV2 } from "@/lib/store-v2";
-import { derivarVariantesAcento } from "@/lib/tema";
+import { aparienciaEfectiva, derivarVariantesAcento } from "@/lib/tema";
 import type { Tema } from "@/lib/types-v2";
 
 function esOscuroSegunSistema(): boolean {
@@ -22,12 +22,14 @@ function resolverEsOscuro(tema: Tema): boolean {
 
 export function ThemeApplier() {
   const { data, ready } = useStoreV2();
-  const apariencia = data.configuracion.apariencia;
+  const apariencia = aparienciaEfectiva(data.configuracion.apariencia);
 
   useEffect(() => {
     if (!ready) return;
     const aplicar = () => {
-      document.documentElement.setAttribute("data-theme", resolverEsOscuro(apariencia.tema) ? "dark" : "light");
+      const oscuro = resolverEsOscuro(apariencia.tema);
+      document.documentElement.setAttribute("data-theme", oscuro ? "dark" : "light");
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", oscuro ? "#0a0c11" : "#f5f5f4");
     };
     aplicar();
     if (apariencia.tema !== "sistema") return;
@@ -43,6 +45,7 @@ export function ThemeApplier() {
     raiz.setProperty("--accent", variantes.accent);
     raiz.setProperty("--accent2", variantes.accent2);
     raiz.setProperty("--accent-dim", variantes.accentDim);
+    raiz.setProperty("--on-accent", variantes.onAccent);
   }, [apariencia.acento_hex, ready]);
 
   return null;

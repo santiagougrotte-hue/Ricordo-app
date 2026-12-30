@@ -26,24 +26,24 @@ import {
 } from "@/components/ui";
 import { Modal } from "@/components/Modal";
 import { fNum, fARS } from "@/lib/calc-v2";
-import { PRESETS_ACENTO, hexValido, luminanciaRelativa } from "@/lib/tema";
+import { PRESETS_ACENTO, hexValido, luminanciaRelativa, aparienciaEfectiva } from "@/lib/tema";
 import type { AmbitoCategoria, EstadoRevisionItem, RevisionItem, RicordoDocument, Tema } from "@/lib/types-v2";
 
 const GUIA_SECCION: Record<string, string> = {
-  pedidos: "Ventas → Pedidos",
-  pedido_items: "Ventas → Pedidos",
+  pedidos: "Pedidos",
+  pedido_items: "Pedidos",
   productos: "Productos",
   producto_variantes: "Productos",
   recetas: "Productos → Recetas",
   receta_items: "Productos → Recetas",
   ajustes_receta_variante: "Productos → Recetas",
-  insumos: "Inventario → Insumos",
-  historial_precios: "Inventario → Insumos",
-  compra_items: "Inventario → Compras",
-  inventario_movimientos: "Inventario → Movimientos",
-  produccion: "Operaciones → Producción",
+  insumos: "Stock → Materias primas",
+  historial_precios: "Stock → Materias primas",
+  compra_items: "Compras",
+  inventario_movimientos: "Stock → Movimientos",
+  produccion: "Producción",
   movimientos_financieros: "Finanzas",
-  activos: "Finanzas → Activos e inversiones",
+  activos: "Resultados",
 };
 
 function guiaParaSeccion(seccion: string): string {
@@ -69,7 +69,7 @@ function GeneralTab() {
     <div className="flex flex-col gap-4">
       <Card title="Impuestos">
         <p className="mb-3 text-[12.5px] text-text3">
-          Alícuota usada por Finanzas → Resultados → Estado de Resultados (formato clásico) para calcular el IIGG
+          Alícuota usada por Resultados → Estado de Resultados (formato clásico) para calcular el IIGG
           sobre el resultado antes de impuestos del período — nunca se hardcodea dentro del cálculo.
         </p>
         <Field label="Alícuota de Impuesto a las Ganancias (%)">
@@ -98,7 +98,7 @@ function GeneralTab() {
 
       <Card title="Rellenos">
         <p className="mb-3 text-[12.5px] text-text3">
-          Gramos de relleno cocido por unidad de pasta. Convierte los kilos que cargás en Operaciones → Rellenos en cajas
+          Gramos de relleno cocido por unidad de pasta. Convierte los kilos que cargás en Producción → Rellenos en cajas
           disponibles, y descuenta el relleno usado al registrar una producción (13 g = 156 g por caja de 12).
         </p>
         <Field label="Gramos de relleno por unidad">
@@ -112,7 +112,7 @@ function GeneralTab() {
 
       <Card title="Ventas mayoristas">
         <p className="mb-3 text-[12.5px] text-text3">
-          Variante que representa un frasco de salsa adicional — al elegirla acá, Ventas → Pedidos habilita un campo
+          Variante que representa un frasco de salsa adicional — al elegirla acá, Pedidos habilita un campo
           &ldquo;Salsa&rdquo; en las filas de canal Mayorista que agrega un ítem de esta variante (a su precio actual)
           por cada frasco, para que descuente stock y sume al CMV como cualquier otro producto vendido. Sin elegir
           nada acá, ese campo no aparece.
@@ -136,9 +136,9 @@ function GeneralTab() {
 
       <Card title="Caja">
         <p className="mb-3 text-[12.5px] text-text3">
-          Punto de partida del Flujo de caja (Finanzas → Tesorería → Flujo y proyección) antes de sumar cualquier
+          Punto de partida del Flujo de caja (Caja y gastos → Flujo de caja) antes de sumar cualquier
           movimiento — no es un ingreso ni un gasto, y nunca debería usarse para forzar el saldo con un movimiento
-          artificial (para eso está &ldquo;Ajuste de saldo&rdquo; en Tesorería → Caja).
+          artificial (para eso está &ldquo;Ajuste de saldo&rdquo; en Caja y gastos → Caja).
         </p>
         <Field label="Saldo inicial de caja">
           <Input
@@ -155,7 +155,7 @@ function GeneralTab() {
           />
         </Field>
         <p className="mt-2 text-[12.5px] text-text3">
-          Pedidos y compras anteriores a esta fecha nunca aparecen en Finanzas → Por cobrar/Por pagar — se asume que
+          Pedidos y compras anteriores a esta fecha nunca aparecen en Cobros y pagos — se asume que
           todo lo de antes ya se cobró y pagó en su momento, aunque no haya quedado registrado acá. Sin esta fecha
           cargada, esos saldos viejos sí se cuentan como pendientes (por eso existe también &ldquo;Saldar
           históricos…&rdquo; en Por cobrar/Por pagar, para los casos puntuales que esta fecha no cubra).
@@ -576,11 +576,11 @@ function BackupTab() {
 
 function AparienciaTab() {
   const { data, setData } = useStoreV2();
-  const apariencia = data.configuracion.apariencia;
+  const apariencia = aparienciaEfectiva(data.configuracion.apariencia);
   const [hexInput, setHexInput] = useState(apariencia.acento_hex);
 
   function actualizar(cambios: Partial<typeof apariencia>) {
-    setData((d) => ({ ...d, configuracion: { ...d.configuracion, apariencia: { ...d.configuracion.apariencia, ...cambios } } }));
+    setData((d) => ({ ...d, configuracion: { ...d.configuracion, apariencia: { ...aparienciaEfectiva(d.configuracion.apariencia), ...cambios, elegida: true } } }));
   }
 
   function elegirPreset(presetId: string, hex: string) {

@@ -6,15 +6,11 @@ import { MedioPagoEtiqueta, MedioPagoSelector } from "@/components/medio-pago";
 import { MEDIOS } from "@/lib/medios-pago";
 import type { MedioPago } from "@/lib/types-v2";
 import { useStoreV2 } from "@/lib/store-v2";
-import { useRouter } from "@/lib/nav-context";
-import { PlanificacionTab } from "@/components/planificacion";
 import { useToast } from "@/lib/toast";
 import { uid } from "@/lib/id";
 import {
-  PageHeader,
   Card,
   Button,
-  FilterTabs,
   TableWrap,
   Th,
   Td,
@@ -62,7 +58,7 @@ function itemCompraVacio(): ItemCompraForm {
   return { insumo_id: "", cantidad: 0, precio_unitario: 0 };
 }
 
-function ComprasTab() {
+export function ComprasTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
@@ -363,7 +359,7 @@ function proveedorVacio(): Omit<Proveedor, "id"> {
   return { nombre: "", contacto: "", telefono: "", email: "", notas: "" };
 }
 
-function ProveedoresTab() {
+export function ProveedoresTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -487,7 +483,7 @@ function ProveedoresTab() {
   );
 }
 
-function ProduccionTab() {
+export function ProduccionTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
@@ -636,7 +632,7 @@ function ProduccionTab() {
           <div className="mt-3">
             <Alert kind={kgNecesarios > kgDisponibles ? "warning" : "info"}>
               Usa {fNum(kgNecesarios, 3)} kg de relleno cocido. Disponible: {fNum(kgDisponibles, 3)} kg.
-              {kgNecesarios > kgDisponibles && " No alcanza con lo cargado: revisá la tanda en Operaciones → Rellenos."}
+              {kgNecesarios > kgDisponibles && " No alcanza con lo cargado: revisá la tanda en Producción → Rellenos."}
             </Alert>
           </div>
         )}
@@ -671,7 +667,7 @@ function ProduccionTab() {
   );
 }
 
-function RellenosTab() {
+export function RellenosTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
@@ -946,32 +942,6 @@ function RellenosTab() {
           </div>
         )}
       </Modal>
-    </div>
-  );
-}
-
-export function Operaciones() {
-  const { tab: tabInicial } = useRouter();
-  const [tab, setTab] = useState(tabInicial ?? "compras");
-  return (
-    <div>
-      <PageHeader title="Operaciones" sub="Compras, proveedores, rellenos, producción y planificación" />
-      <FilterTabs
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "compras", label: "Compras" },
-          { value: "proveedores", label: "Proveedores" },
-          { value: "rellenos", label: "Rellenos" },
-          { value: "produccion", label: "Producción" },
-          { value: "planificacion", label: "Planificación" },
-        ]}
-      />
-      {tab === "compras" && <ComprasTab />}
-      {tab === "proveedores" && <ProveedoresTab />}
-      {tab === "rellenos" && <RellenosTab />}
-      {tab === "produccion" && <ProduccionTab />}
-      {tab === "planificacion" && <PlanificacionTab />}
     </div>
   );
 }

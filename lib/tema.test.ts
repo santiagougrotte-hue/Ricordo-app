@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hexValido, aclararHex, hexARgba, luminanciaRelativa, derivarVariantesAcento, PRESETS_ACENTO } from "./tema";
+import { hexValido, aclararHex, hexARgba, luminanciaRelativa, derivarVariantesAcento, PRESETS_ACENTO, aparienciaEfectiva } from "./tema";
 
 test("hexValido: acepta #RRGGBB, rechaza formatos inválidos", () => {
   assert.equal(hexValido("#8b5cf6"), true);
@@ -36,4 +36,12 @@ test("PRESETS_ACENTO: todos son hex válidos y ninguno coincide con los colores 
     assert.equal(hexValido(preset.hex), true, `${preset.id} no es un hex válido`);
     assert.equal(semanticos.has(preset.hex.toLowerCase()), false, `${preset.id} coincide con un color semántico`);
   }
+});
+
+test("aparienciaEfectiva: el valor de fábrica viejo se ve con el diseño nuevo, y lo elegido a mano se respeta", () => {
+  const deFabrica = { tema: "oscuro" as const, acento_preset: "violeta", acento_hex: "#8b5cf6" };
+  assert.equal(aparienciaEfectiva(deFabrica).tema, "claro");
+  assert.equal(aparienciaEfectiva(deFabrica).acento_preset, "ricordo");
+  assert.deepEqual(aparienciaEfectiva({ ...deFabrica, elegida: true }), { ...deFabrica, elegida: true });
+  assert.equal(aparienciaEfectiva({ ...deFabrica, acento_preset: "azul", acento_hex: "#2563eb" }).tema, "oscuro");
 });

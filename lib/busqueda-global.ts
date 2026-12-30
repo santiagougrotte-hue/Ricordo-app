@@ -13,6 +13,8 @@ export interface ResultadoBusqueda {
   subtitulo: string;
   /** Clave de navegación (lib/nav.ts) del módulo donde vive esta entidad. */
   pagina: string;
+  /** Pestaña dentro del módulo, si no es la primera. */
+  tab?: string;
 }
 
 const TIPO_LABEL: Record<TipoResultadoBusqueda, string> = {
@@ -36,7 +38,7 @@ export function buscarGlobal(data: RicordoDataV2, query: string, limite = 40): R
 
   for (const c of data.clientes) {
     if (c.nombre.toLowerCase().includes(q)) {
-      resultados.push({ tipo: "cliente", id: c.id, titulo: c.nombre, subtitulo: `Cliente · ${c.canal}`, pagina: "ventas" });
+      resultados.push({ tipo: "cliente", id: c.id, titulo: c.nombre, subtitulo: `Cliente · ${c.canal}`, pagina: "clientes" });
     }
   }
 
@@ -60,14 +62,14 @@ export function buscarGlobal(data: RicordoDataV2, query: string, limite = 40): R
 
   for (const p of data.proveedores) {
     if (p.nombre.toLowerCase().includes(q)) {
-      resultados.push({ tipo: "proveedor", id: p.id, titulo: p.nombre, subtitulo: "Proveedor", pagina: "operaciones" });
+      resultados.push({ tipo: "proveedor", id: p.id, titulo: p.nombre, subtitulo: "Proveedor", pagina: "compras", tab: "proveedores" });
     }
   }
 
   for (const ped of data.pedidos) {
     if (ped.id.toLowerCase().includes(q)) {
       const cliente = data.clientes.find((c) => c.id === ped.cliente_id);
-      resultados.push({ tipo: "pedido", id: ped.id, titulo: `Pedido ${ped.id}`, subtitulo: `${cliente?.nombre ?? "(cliente eliminado)"} · ${ped.fecha}`, pagina: "ventas" });
+      resultados.push({ tipo: "pedido", id: ped.id, titulo: `Pedido ${ped.id}`, subtitulo: `${cliente?.nombre ?? "(cliente eliminado)"} · ${ped.fecha}`, pagina: "pedidos" });
     }
   }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Menu, ChevronRight, Circle, Search } from "lucide-react";
+import { ChevronRight, Circle, Search } from "lucide-react";
 import { NAV_LABELS, NAV_GROUPS } from "@/lib/nav";
 import { useRouter } from "@/lib/nav-context";
 import { MESES, usePeriod } from "@/lib/period";
@@ -10,10 +10,8 @@ import { supabaseConfigured } from "@/lib/supabase";
 import { Select } from "./ui";
 import { GlobalSearchModal } from "./GlobalSearchModal";
 
-// Módulos donde el filtro de mes/año del header tiene sentido (los que muestran datos por
-// período): Inicio, Ventas y Finanzas. Productos/Inventario/Operaciones/Configuración no dependen
-// del período seleccionado.
-const PERIOD_PAGES = new Set(["inicio", "ventas", "finanzas"]);
+// Módulos donde el filtro de mes/año del header tiene sentido (los que muestran datos por período).
+const PERIOD_PAGES = new Set(["inicio", "pedidos", "delivery", "produccion", "caja", "resultados", "productos"]);
 
 const SYNC_LABEL: Record<string, { text: string; color: string }> = {
   local: { text: "Solo local", color: "text-text3" },
@@ -23,7 +21,7 @@ const SYNC_LABEL: Record<string, { text: string; color: string }> = {
   conflict: { text: "Conflicto por resolver", color: "text-orange" },
 };
 
-export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
+export function Header() {
   const { page } = useRouter();
   const { mes, anio, setMes, setAnio } = usePeriod();
   const { syncStatus, reintentar } = useStoreV2();
@@ -45,22 +43,13 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   }, []);
 
   return (
-    <div className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-border bg-bg/90 px-4 py-3 backdrop-blur sm:px-7">
+    <div className="sticky top-0 z-40 pt-[max(12px,env(safe-area-inset-top))] flex items-center justify-between gap-3 border-b border-border bg-bg/90 px-4 pb-3 backdrop-blur sm:px-7">
       <div className="flex items-center gap-3">
-        {onMenuClick && (
-          <button
-            onClick={onMenuClick}
-            className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-text2 md:hidden"
-            aria-label="Abrir menú"
-          >
-            <Menu className="h-4 w-4" />
-          </button>
-        )}
         <div className="flex items-center gap-1.5 text-sm font-medium text-text2">
           {group && (
             <>
-              <span className="text-text3">{group}</span>
-              <ChevronRight className="h-3.5 w-3.5 text-text3" />
+              <span className="hidden text-text3 sm:inline">{group}</span>
+              <ChevronRight className="hidden h-3.5 w-3.5 text-text3 sm:block" />
             </>
           )}
           <span className="text-text">{NAV_LABELS[page] ?? ""}</span>

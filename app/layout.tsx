@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Gloock, Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import { PwaRegister } from "@/components/PwaRegister";
@@ -10,20 +10,23 @@ const inter = Inter({
   display: "swap",
 });
 
+const gloock = Gloock({ subsets: ["latin"], weight: "400", variable: "--font-gloock", display: "swap" });
+
 export const metadata: Metadata = {
   title: "Ricordo Pasta — Sistema de Gestión",
   description: "Gestión artesanal de pasta: ventas, producción, stock y finanzas.",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "Ricordo",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0c11",
+  themeColor: "#f5f5f4",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -32,7 +35,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`h-full ${inter.variable}`}>
+    <html lang="es" data-theme="light" className={`h-full ${inter.variable} ${gloock.variable}`} suppressHydrationWarning>
       <body className="h-full min-h-screen bg-bg text-text antialiased">
         <PwaRegister />
         <Providers>{children}</Providers>

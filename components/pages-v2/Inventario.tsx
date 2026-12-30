@@ -5,7 +5,6 @@ import { useStoreV2 } from "@/lib/store-v2";
 import { useToast } from "@/lib/toast";
 import { uid } from "@/lib/id";
 import {
-  PageHeader,
   Card,
   Button,
   FilterTabs,
@@ -50,7 +49,7 @@ function insumoVacio(): Omit<Insumo, "id"> {
   return { nombre: "", tipo: "ingrediente", unidad: "", precio_actual: 0, controla_stock: true, stock_minimo: undefined, activo: true };
 }
 
-function MateriasPrimasTab() {
+export function MateriasPrimasTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [filtro, setFiltro] = useState<"todos" | TipoInsumo>("todos");
@@ -196,7 +195,7 @@ function MateriasPrimasTab() {
         <div className="min-w-[180px] max-w-[300px] flex-1">
           <SearchInput placeholder="Buscar…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {!mostrarTodos && sinStockControlado > 0 && (
             <Button size="sm" variant="ghost" onClick={() => setMostrarTodos(true)}>
               Mostrar también los {sinStockControlado} sin stock controlado
@@ -456,7 +455,7 @@ function MateriasPrimasTab() {
   );
 }
 
-function MovimientosTab() {
+export function MovimientosTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [tipoFiltro, setTipoFiltro] = useState("todos");
@@ -597,7 +596,7 @@ function MovimientosTab() {
   );
 }
 
-function AlertasStockTab() {
+export function AlertasStockTab() {
   const { data } = useStoreV2();
   const hoy = useMemo(() => new Date().toLocaleDateString("sv-SE"), []);
   const alertas = useMemo(() => calcularAlertasStock(data, hoy), [data, hoy]);
@@ -610,7 +609,7 @@ function AlertasStockTab() {
         Calculado a partir del libro de movimientos y de los pedidos Confirmado/En producción — nunca compra ni ajusta
         stock por sí sola, solo calcula días de cobertura y sugiere una cantidad a comprar. La decisión queda siempre
         del lado humano. Los insumos que solo se usan para el relleno (se preparan en una tanda mensual, no al ritmo
-        diario/semanal de masa y packaging) no aparecen acá — se planifican desde Finanzas → Exportar a Sheets →
+        diario/semanal de masa y packaging) no aparecen acá — se planifican desde Resultados → Exportar a Sheets →
         RECETAS_RELLENO.
       </p>
       <StatGrid>
@@ -678,7 +677,7 @@ function AlertasStockTab() {
   );
 }
 
-function ProductosTerminadosTab() {
+export function ProductosTerminadosTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -809,29 +808,6 @@ function ProductosTerminadosTab() {
           </FormGrid>
         )}
       </Modal>
-    </div>
-  );
-}
-
-export function Inventario() {
-  const [tab, setTab] = useState("materias_primas");
-  return (
-    <div>
-      <PageHeader title="Inventario" sub="Materias primas, productos terminados y libro de movimientos" />
-      <FilterTabs
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "materias_primas", label: "Materias primas" },
-          { value: "productos_terminados", label: "Productos terminados" },
-          { value: "movimientos", label: "Movimientos" },
-          { value: "alertas", label: "Alertas de stock (IA)" },
-        ]}
-      />
-      {tab === "materias_primas" && <MateriasPrimasTab />}
-      {tab === "productos_terminados" && <ProductosTerminadosTab />}
-      {tab === "movimientos" && <MovimientosTab />}
-      {tab === "alertas" && <AlertasStockTab />}
     </div>
   );
 }
