@@ -47,7 +47,7 @@ import { fARS, fNum, deshacerSaldoHistoricoCompra } from "@/lib/calc-v2";
 import { alertaDeCarga, aplicarPreciosNormales, quitarCompraYPrecios, unidadesAKilos } from "@/lib/precios-compras";
 import { insumosElegibles } from "@/lib/insumos-uso";
 import { agregarLotes, lotesVigentes } from "@/lib/vencimientos";
-import { CamposVencimiento, crearLote, formVencimiento, type FormVencimiento } from "@/components/vencimientos";
+import { CamposVencimiento, ResumenVencimiento, crearLote, formVencimiento, type FormVencimiento } from "@/components/vencimientos";
 import { PreciosPorRevisar } from "@/components/precios-compras";
 import type { EstadoPagoCompra, Insumo, RicordoDataV2 } from "@/lib/types-v2";
 import type { Proveedor } from "@/lib/types";
@@ -369,7 +369,9 @@ export function ComprasTab() {
               />
               {data.insumos.find((i) => i.id === it.insumo_id)?.tipo === "ingrediente" && (
                 <details className="w-full text-[12.5px] text-text2">
-                  <summary className="cursor-pointer py-1.5">Vencimiento</summary>
+                  <summary className="cursor-pointer py-1.5">
+                    <ResumenVencimiento id={it.insumo_id} value={it.vencimiento ?? formVencimiento(data, "insumo", it.insumo_id, form.fecha)} />
+                  </summary>
                   <div className="pt-2">
                     <CamposVencimiento
                       tipo="insumo"

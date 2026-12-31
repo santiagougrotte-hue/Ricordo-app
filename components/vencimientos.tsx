@@ -41,8 +41,9 @@ export function formVencimiento(data: RicordoDataV2, tipo: TipoLote, id: string,
   const vida = vidaUtil(data, tipo, id);
   if (tipo === "producto") return { guardado: "freezer", cerrado: false, desde, vence_envase: "" };
   if (tipo === "relleno") return { guardado: "heladera", cerrado: false, desde, vence_envase: "" };
+  // Fiambres y quesos se embolsan y van al freezer al comprarlos: ahí corren sus dos meses.
   const seEcha = !!(vida.heladera || vida.freezer);
-  return { guardado: seEcha ? "heladera" : "alacena", cerrado: !seEcha, desde, vence_envase: "" };
+  return { guardado: vida.freezer ? "freezer" : seEcha ? "heladera" : "alacena", cerrado: !seEcha, desde, vence_envase: "" };
 }
 
 export function crearLote(data: RicordoDataV2, tipo: TipoLote, id: string, cantidad: number, f: FormVencimiento, origen_id?: string): LoteVencimiento {
@@ -107,6 +108,13 @@ export function CamposVencimiento({ tipo, id, value, onChange, sinFecha }: { tip
 
 export interface FilaConteo extends FormVencimiento {
   cantidad: number;
+}
+
+/** Lo que va a quedar anotado, sin tener que abrir los campos. */
+export function ResumenVencimiento({ id, value }: { id: string; value: FormVencimiento }) {
+  const { data } = useStoreV2();
+  const { vence } = calcularVencimiento(vidaUtil(data, "insumo", id), value);
+  return <>{vence ? `Vence el ${fFechaCorta(vence)}, ${GUARDADOS.find((g) => g.value === value.guardado)?.label.toLowerCase()}` : "Agregar vencimiento"}</>;
 }
 
 /** Al contar: una fila por cada fecha distinta. La suma es el stock. */

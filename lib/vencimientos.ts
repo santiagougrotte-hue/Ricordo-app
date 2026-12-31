@@ -18,8 +18,8 @@ export const GUARDADOS: { value: Guardado; label: string }[] = [
 const VIDA_INSUMOS: [RegExp, VidaUtil][] = [
   [/jam[oó]n/i, { heladera: 4, freezer: 60 }],
   [/pepperoni/i, { heladera: 14, freezer: 30 }],
-  [/mu?[oz]+z?arella/i, { heladera: 7, freezer: 90 }],
-  [/sardo|reggianito|parmesano|provolone|provoleta/i, { heladera: 14, freezer: 90 }],
+  [/mu?[oz]+z?arella/i, { heladera: 7, freezer: 60 }],
+  [/sardo|reggianito|parmesano|provolone|provoleta/i, { heladera: 14, freezer: 60 }],
   [/ricotta/i, { heladera: 7 }],
   [/huevo/i, { heladera: 21 }],
 ];
