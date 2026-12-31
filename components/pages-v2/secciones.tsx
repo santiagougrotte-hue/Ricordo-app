@@ -16,6 +16,7 @@ import { FondosTab } from "@/components/fondos";
 import { CostosGastosTab, EerrMensualTab, EscenarioLocalTab } from "@/components/negocio";
 import { PlanificacionTab } from "@/components/planificacion";
 import { CosteoNuevoTab, MargenesObjetivoTab, MatrizBcgTab } from "@/components/productos-extra";
+import { VencimientosTab } from "@/components/vencimientos";
 import { RecompraTab } from "@/components/recompra";
 import { CajaTab } from "@/components/caja";
 import { CompraJueves, MargenesPanel } from "@/components/tablero";
@@ -128,6 +129,7 @@ export const Stock = seccion({
   pestanas: [
     { value: "materias_primas", label: "Materias primas", Contenido: MateriasPrimasTab },
     { value: "productos_terminados", label: "Productos terminados", Contenido: ProductosTerminadosTab },
+    { value: "vencimientos", label: "Vencimientos", Contenido: VencimientosTab },
     { value: "movimientos", label: "Movimientos", Contenido: MovimientosTab },
     { value: "alertas", label: "Alertas de stock (IA)", Contenido: AlertasStockTab },
   ],

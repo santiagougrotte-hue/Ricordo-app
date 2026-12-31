@@ -31,6 +31,8 @@ const NOMBRE_SECCION: Partial<Record<keyof RicordoDataV2, string>> = {
   compra_items: "Ítems de compra",
   proveedores: "Proveedores",
   produccion: "Producción",
+  rellenos_cocidos: "Rellenos cocidos",
+  lotes_vencimiento: "Vencimientos",
   movimientos_financieros: "Movimientos financieros",
   configuracion: "Configuración",
   datos_pendientes_revision: "Datos pendientes de revisión",

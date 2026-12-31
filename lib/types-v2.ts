@@ -457,6 +457,8 @@ export interface Configuracion {
   /** Gramos de relleno cocido por unidad de pasta (default 13 g → 156 g por caja de 12) — convierte
    * los kilos de relleno cargados en cajas disponibles. */
   gramos_relleno_por_unidad?: number;
+  /** Días de vida útil cambiados a mano, por `tipo:id` (ver `vidaUtil`). */
+  vida_util?: Record<string, VidaUtil>;
   saldo_inicial_cmv: number;
   saldo_inicial_compras: number;
   fecha_corte_cmv: string | null;
@@ -671,6 +673,29 @@ export interface Reserva {
   fecha: string;
 }
 
+export type Guardado = "heladera" | "freezer" | "alacena";
+export type TipoLote = "insumo" | "relleno" | "producto";
+/** Días que aguanta algo desde que se abre, se embolsa o se cocina. Sin número = no aplica. */
+export interface VidaUtil {
+  heladera?: number;
+  freezer?: number;
+}
+/** Algo guardado con fecha (ver `lib/vencimientos.ts`). La cantidad va en la unidad del insumo, en
+ * kilos para el relleno y en cajas (o unidades sueltas) para el producto terminado. */
+export interface LoteVencimiento {
+  id: string;
+  item_tipo: TipoLote;
+  item_id: string;
+  cantidad: number;
+  guardado: Guardado;
+  desde: string;
+  vence?: string;
+  origen?: "envase" | "teorico";
+  /** Compra, tanda de relleno o producción de la que salió. */
+  origen_id?: string;
+  baja?: { fecha: string; motivo: "usado" | "tirado"; cantidad: number };
+}
+
 export interface RicordoDataV2 {
   categorias: Categoria[];
   clientes: Cliente[];
@@ -693,6 +718,8 @@ export interface RicordoDataV2 {
   movimientos_financieros: MovimientoFinanciero[];
   /** Opcional: documentos anteriores a este campo no lo tienen — leer siempre con `?? []`. */
   rellenos_cocidos?: RellenoCocido[];
+  /** Opcional por lo mismo que `rellenos_cocidos`. */
+  lotes_vencimiento?: LoteVencimiento[];
   configuracion: Configuracion;
   datos_pendientes_revision: RevisionItem[];
   /** Todo lo que no es seguro descartar pero tampoco tiene un lugar claro en el esquema nuevo

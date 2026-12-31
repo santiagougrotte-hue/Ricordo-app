@@ -89,6 +89,8 @@ export function Inicio() {
     if (p.por_cobrar > 0)
       lista.push({ id: "cobros", n: p.por_cobrar, urgente: true, texto: `${plural(p.por_cobrar, "Pedido", "Pedidos")} sin cobro anotado, ${fARS(p.por_cobrar_monto)}`, accion: "Ver cobros", ir: ["cobros"] });
     if (p.insumos_bajos > 0) lista.push({ id: "stock", n: p.insumos_bajos, urgente: true, texto: `${plural(p.insumos_bajos, "Insumo", "Insumos")} por debajo del mínimo`, accion: "Ver stock", ir: ["stock"] });
+    if (p.vencidos > 0) lista.push({ id: "vencidos", n: p.vencidos, urgente: true, texto: `${plural(p.vencidos, "Cosa vencida", "Cosas vencidas")} en la cocina`, accion: "Ver cuáles", ir: ["stock", "vencimientos"] });
+    if (p.por_vencer > 0) lista.push({ id: "por_vencer", n: p.por_vencer, urgente: true, texto: `${plural(p.por_vencer, "Cosa", "Cosas")} por vencer: usalas o congelalas`, accion: "Ver cuáles", ir: ["stock", "vencimientos"] });
     const porSeparar = sugerenciasPendientes(data, hoy);
     if (porSeparar.length > 0) lista.push({ id: "separar", texto: `Falta separar la ganancia de ${porSeparar.map((s) => s.etiqueta).join(" y ")}`, accion: "Ver fondos", ir: ["resultados", "fondos"] });
     if (p.para_escribir > 0)

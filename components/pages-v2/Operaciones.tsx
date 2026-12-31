@@ -46,6 +46,8 @@ import {
 import { fARS, fNum, deshacerSaldoHistoricoCompra } from "@/lib/calc-v2";
 import { alertaDeCarga, aplicarPreciosNormales, quitarCompraYPrecios, unidadesAKilos } from "@/lib/precios-compras";
 import { insumosElegibles } from "@/lib/insumos-uso";
+import { agregarLotes, lotesVigentes } from "@/lib/vencimientos";
+import { CamposVencimiento, ResumenVencimiento, crearLote, formVencimiento, type FormVencimiento } from "@/components/vencimientos";
 import { PreciosPorRevisar } from "@/components/precios-compras";
 import type { EstadoPagoCompra, Insumo, RicordoDataV2 } from "@/lib/types-v2";
 import type { Proveedor } from "@/lib/types";
@@ -56,6 +58,8 @@ interface ItemCompraForm {
   precio_unitario: number;
   /** Cargado en unidades (huevos) aunque el insumo se costee por kilo. */
   en_unidades?: boolean;
+  /** Dónde se guarda y cuándo vence. Sin tocar, queda lo que corresponda a ese insumo. */
+  vencimiento?: FormVencimiento;
 }
 function itemCompraVacio(): ItemCompraForm {
   return { insumo_id: "", cantidad: 0, precio_unitario: 0 };
@@ -144,7 +148,13 @@ export function ComprasTab() {
     });
     // Afuera del setData para poder contar qué cambió; adentro se recalcula sobre el estado más nuevo.
     const { aplicados, dudosos } = aplicarPreciosNormales(conCompra(data), compraId);
-    setData((d) => aplicarPreciosNormales(conCompra(d), compraId).data);
+    setData((d) => {
+      const lotes = itemsValidos
+        .filter((i) => d.insumos.find((x) => x.id === i.insumo_id)?.tipo === "ingrediente")
+        .map((i) => crearLote(d, "insumo", i.insumo_id, i.cantidad, i.vencimiento ?? formVencimiento(d, "insumo", i.insumo_id, form.fecha), compraId))
+        .filter((l) => l.vence);
+      return agregarLotes(aplicarPreciosNormales(conCompra(d), compraId).data, lotes);
+    });
     const avisos = [
       aplicados.length > 0 && `costeo actualizado: ${aplicados.map((p) => p.insumo.nombre.trim()).join(", ")}`,
       dudosos.length > 0 && `revisá el precio de ${dudosos.map((p) => p.insumo.nombre.trim()).join(", ")}`,
@@ -330,7 +340,7 @@ export function ComprasTab() {
           {form.items.map((it, idx) => (
             <div key={idx} className="mb-2 flex flex-wrap items-end gap-2 rounded-md border border-border bg-surface2/40 p-2.5">
               <div className="w-full sm:w-auto sm:flex-[2]">
-                <Select value={it.insumo_id} onChange={(e) => actualizarItem(idx, { insumo_id: e.target.value, en_unidades: !!data.insumos.find((i) => i.id === e.target.value)?.peso_unitario_g })}>
+                <Select value={it.insumo_id} onChange={(e) => actualizarItem(idx, { insumo_id: e.target.value, vencimiento: undefined, en_unidades: !!data.insumos.find((i) => i.id === e.target.value)?.peso_unitario_g })}>
                   <option value="">Insumo…</option>
                   {insumosElegibles(data).map((i) => (
                     <option key={i.id} value={i.id}>
@@ -357,6 +367,21 @@ export function ComprasTab() {
                 final={enUnidadDeCosteo(it)}
                 onChange={(patch) => actualizarItem(idx, patch)}
               />
+              {data.insumos.find((i) => i.id === it.insumo_id)?.tipo === "ingrediente" && (
+                <details className="w-full text-[12.5px] text-text2">
+                  <summary className="cursor-pointer py-1.5">
+                    <ResumenVencimiento id={it.insumo_id} value={it.vencimiento ?? formVencimiento(data, "insumo", it.insumo_id, form.fecha)} />
+                  </summary>
+                  <div className="pt-2">
+                    <CamposVencimiento
+                      tipo="insumo"
+                      id={it.insumo_id}
+                      value={it.vencimiento ?? formVencimiento(data, "insumo", it.insumo_id, form.fecha)}
+                      onChange={(vencimiento) => actualizarItem(idx, { vencimiento })}
+                    />
+                  </div>
+                </details>
+              )}
             </div>
           ))}
           <div className="mt-2 flex justify-end text-sm">
@@ -552,7 +577,7 @@ export function ProduccionTab() {
   const { toast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const hoy = () => new Date().toLocaleDateString("sv-SE");
-  const [form, setForm] = useState({ producto_id: "", cajas: 1, fecha: hoy(), notas: "" });
+  const [form, setForm] = useState({ producto_id: "", cajas: 1, fecha: hoy(), notas: "", guardado: "freezer" as FormVencimiento["guardado"] });
 
   const nombreGusto = (p: (typeof data.produccion)[number]) => {
     const productoId = p.producto_id ?? data.producto_variantes.find((v) => v.id === p.producto_variante_id)?.producto_id;
@@ -579,16 +604,18 @@ export function ProduccionTab() {
     // presentación de referencia de ese gusto, y el relleno se controla por kilo cocido
     // (Operaciones → Rellenos) — ver consumoInsumosProduccion/registrarProduccion.
     const kgRelleno = kgRellenoParaCajasGusto(data, form.producto_id, form.cajas);
-    setData((d) =>
-      registrarProduccion(d, { id: uid("PRD"), movId: uid("MOV"), producto_id: form.producto_id, cajas: form.cajas, fecha: form.fecha, notas: form.notas })
-    );
+    const prdId = uid("PRD");
+    setData((d) => {
+      const lote = crearLote(d, "producto", form.producto_id, form.cajas, { guardado: form.guardado, cerrado: false, desde: form.fecha, vence_envase: "" }, prdId);
+      return agregarLotes(registrarProduccion(d, { id: prdId, movId: uid("MOV"), producto_id: form.producto_id, cajas: form.cajas, fecha: form.fecha, notas: form.notas }), lote.vence ? [lote] : []);
+    });
     const partes = [
       kgRelleno > 0 ? `${fNum(kgRelleno, 3)} kg de relleno` : null,
       insumosAConsumir.length > 0 ? `${insumosAConsumir.length} insumo(s)` : null,
     ].filter(Boolean);
     toast(partes.length > 0 ? `Producción registrada: se usaron ${partes.join(" y ")}` : "Producción registrada");
     setModalOpen(false);
-    setForm({ producto_id: "", cajas: 1, fecha: hoy(), notas: "" });
+    setForm({ producto_id: "", cajas: 1, fecha: hoy(), notas: "", guardado: "freezer" });
   }
 
   function eliminar(id: string) {
@@ -692,6 +719,11 @@ export function ProduccionTab() {
             <Textarea rows={2} value={form.notas} onChange={(e) => setForm({ ...form, notas: e.target.value })} />
           </Field>
         </FormGrid>
+        {form.producto_id && (
+          <div className="mt-3.5">
+            <CamposVencimiento tipo="producto" id={form.producto_id} sinFecha value={{ guardado: form.guardado, cerrado: false, desde: form.fecha, vence_envase: "" }} onChange={(v) => setForm({ ...form, guardado: v.guardado })} />
+          </div>
+        )}
         {kgNecesarios > 0 && (
           <div className="mt-3">
             <Alert kind={kgNecesarios > kgDisponibles ? "warning" : "info"}>
@@ -736,7 +768,8 @@ export function RellenosTab() {
   const { toast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const hoy = new Date().toLocaleDateString("sv-SE");
-  const [form, setForm] = useState({ producto_id: "", kg: 0, fecha: hoy, notas: "" });
+  const [form, setForm] = useState({ producto_id: "", kg: 0, fecha: hoy, notas: "", guardado: "heladera" as FormVencimiento["guardado"] });
+  const fechaTanda = useMemo(() => new Map(lotesVigentes(data, hoy).map((l) => [l.origen_id, l])), [data, hoy]);
   // Insumos del relleno con stock controlado (ej. almendras compradas en cantidad) — a diferencia
   // del resto del relleno, que se compra fresco para la tanda y no lleva stock, estos sí hay que
   // descontarlos cuando se carga la tanda. undefined = sigue la sugerencia en vivo (cantidad_por_kg
@@ -784,11 +817,17 @@ export function RellenosTab() {
       cantidad: cantidadesInsumos[i.insumo_id] ?? i.cantidad_por_kg * form.kg,
     }));
     const movs = movimientosTandaRelleno(tandaId, form.fecha, cantidades);
-    setData((d) => ({
-      ...d,
-      rellenos_cocidos: [...(d.rellenos_cocidos ?? []), { id: tandaId, fecha: form.fecha, producto_id: form.producto_id, kg: form.kg, notas: form.notas || undefined }],
-      inventario_movimientos: [...d.inventario_movimientos, ...movs],
-    }));
+    setData((d) => {
+      const lote = crearLote(d, "relleno", form.producto_id, form.kg, { guardado: form.guardado, cerrado: false, desde: form.fecha, vence_envase: "" }, tandaId);
+      return agregarLotes(
+        {
+          ...d,
+          rellenos_cocidos: [...(d.rellenos_cocidos ?? []), { id: tandaId, fecha: form.fecha, producto_id: form.producto_id, kg: form.kg, notas: form.notas || undefined }],
+          inventario_movimientos: [...d.inventario_movimientos, ...movs],
+        },
+        lote.vence ? [lote] : []
+      );
+    });
     const alcanza = Math.floor(form.kg / ((gramosEfectivo * unidadesPorRefSeleccionado) / 1000));
     const alcanzaTexto = unidadesPorRefSeleccionado > 1 ? `${alcanza} cajas de ${unidadesPorRefSeleccionado}` : `${alcanza} unidades`;
     toast(
@@ -797,7 +836,7 @@ export function RellenosTab() {
         : `Relleno cargado: alcanza para ${alcanzaTexto}`
     );
     setModalOpen(false);
-    setForm({ producto_id: "", kg: 0, fecha: hoy, notas: "" });
+    setForm({ producto_id: "", kg: 0, fecha: hoy, notas: "", guardado: "heladera" });
     setCantidadesInsumos({});
   }
 
@@ -918,6 +957,7 @@ export function RellenosTab() {
                   <Th>Fecha</Th>
                   <Th>Relleno</Th>
                   <Th>Kilos cocidos</Th>
+                  <Th>Vence</Th>
                   <Th>Notas</Th>
                   <Th></Th>
                 </tr>
@@ -928,6 +968,7 @@ export function RellenosTab() {
                     <Td>{t.fecha}</Td>
                     <Td main>{nombreProducto(t.producto_id)}</Td>
                     <Td>{fNum(t.kg, 3)} kg</Td>
+                    <Td>{fechaTanda.get(t.id)?.vence ?? "—"}</Td>
                     <Td>{t.notas ?? "—"}</Td>
                     <Td>
                       <Button size="sm" variant="danger" onClick={() => eliminar(t.id)}>
@@ -976,6 +1017,11 @@ export function RellenosTab() {
             <Textarea rows={2} value={form.notas} onChange={(e) => setForm({ ...form, notas: e.target.value })} />
           </Field>
         </FormGrid>
+        {form.producto_id && (
+          <div className="mt-3.5">
+            <CamposVencimiento tipo="relleno" id={form.producto_id} sinFecha value={{ guardado: form.guardado, cerrado: false, desde: form.fecha, vence_envase: "" }} onChange={(v) => setForm({ ...form, guardado: v.guardado })} />
+          </div>
+        )}
         {form.producto_id && (
           <p className="mt-2 text-[12.5px] text-text2">
             Este gusto usa {fNum(gramosEfectivo, 0)} g por unidad{gramosEfectivo === gramos ? " (general)" : " (propio de este gusto)"}.

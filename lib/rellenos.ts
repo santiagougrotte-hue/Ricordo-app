@@ -96,6 +96,10 @@ export function resumenRellenos(data: RicordoDataV2): ResumenRelleno[] {
     if (!productoId) continue;
     usados.set(productoId, (usados.get(productoId) ?? 0) + p.kg_relleno);
   }
+  // Lo que se tiró o se usó sin armar, dado de baja desde Vencimientos.
+  for (const l of data.lotes_vencimiento ?? []) {
+    if (l.item_tipo === "relleno" && l.baja) usados.set(l.item_id, (usados.get(l.item_id) ?? 0) + l.baja.cantidad);
+  }
   const ids = new Set<string>([...rellenos.map((r) => r.producto_id), ...usados.keys()]);
   return [...ids]
     .map((id) => {
