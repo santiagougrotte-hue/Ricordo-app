@@ -4,6 +4,7 @@
 import { calcularCuentasPorCobrar, insumosBajoMinimo } from "./calc-v2";
 import { preciosPorRevisar } from "./precios-compras";
 import { avisosRecompra } from "./recompra";
+import { lotesParaMirar } from "./vencimientos";
 import type { Pedido, RicordoDataV2 } from "./types-v2";
 
 export interface Pendientes {
@@ -20,6 +21,9 @@ export interface Pendientes {
   dormidos: number;
   insumos_bajos: number;
   precios_por_revisar: number;
+  /** Cosas guardadas que ya vencieron o están por vencer. */
+  vencidos: number;
+  por_vencer: number;
 }
 
 export function calcularPendientes(data: RicordoDataV2, hoy: string): Pendientes {
@@ -28,6 +32,8 @@ export function calcularPendientes(data: RicordoDataV2, hoy: string): Pendientes
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
   const cuentas = calcularCuentasPorCobrar(data, hoy);
   const avisos = avisosRecompra(data, hoy);
+  const mirar = lotesParaMirar(data, hoy);
+  const vencidos = mirar.filter((l) => l.estado === "vencido").length;
   const para_escribir = avisos.filter((a) => !a.dormido).length;
   return {
     por_entregar,
@@ -39,6 +45,8 @@ export function calcularPendientes(data: RicordoDataV2, hoy: string): Pendientes
     dormidos: avisos.length - para_escribir,
     insumos_bajos: insumosBajoMinimo(data).length,
     precios_por_revisar: preciosPorRevisar(data).filter((p) => p.productos.length > 0).length,
+    vencidos,
+    por_vencer: mirar.length - vencidos,
   };
 }
 
@@ -47,7 +55,7 @@ export function numerosDelMenu(p: Pendientes): Record<string, number> {
   return {
     pedidos: p.por_entregar.length,
     clientes: p.para_escribir,
-    stock: p.insumos_bajos,
+    stock: p.insumos_bajos + p.vencidos + p.por_vencer,
     cobros: p.por_cobrar,
     productos: p.precios_por_revisar,
   };

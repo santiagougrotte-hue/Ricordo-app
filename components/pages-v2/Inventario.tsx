@@ -30,6 +30,8 @@ import { calcularAlertasStock } from "@/lib/ia-stock";
 import { ultimasCompras } from "@/lib/precios-compras";
 import { dejarDeUsar, insumosSinUso, usosEnProductosActivos, volverAUsar } from "@/lib/insumos-uso";
 import { fFechaCorta } from "@/lib/calc";
+import { reemplazarLotes } from "@/lib/vencimientos";
+import { FilasConteo, filasDeConteo, lotesDeFilas, type FilaConteo } from "@/components/vencimientos";
 import type { SeveridadAlerta } from "@/lib/ia-stock";
 import type { Insumo, TipoInsumo, TipoInventarioMovimiento, TipoItemStock, RicordoDataV2 } from "@/lib/types-v2";
 
@@ -60,7 +62,7 @@ export function MateriasPrimasTab() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
   const [form, setForm] = useState(insumoVacio());
-  const [contando, setContando] = useState<{ insumo: Insumo; cantidad: number } | null>(null);
+  const [contando, setContando] = useState<{ insumo: Insumo; cantidad: number; filas: FilaConteo[] } | null>(null);
   const [fusionando, setFusionando] = useState<{ insumo: Insumo; destinoId: string } | null>(null);
   const [editandoMinimos, setEditandoMinimos] = useState(false);
   const [minimos, setMinimos] = useState<Record<string, number | undefined>>({});
@@ -123,7 +125,8 @@ export function MateriasPrimasTab() {
   }
 
   function abrirConteo(insumo: Insumo, stockActual: number) {
-    setContando({ insumo, cantidad: Math.round(stockActual * 100) / 100 });
+    const cantidad = Math.round(stockActual * 100) / 100;
+    setContando({ insumo, cantidad, filas: filasDeConteo(data, "insumo", insumo.id, cantidad) });
   }
 
   function sacar(ids: string[]) {
@@ -135,7 +138,12 @@ export function MateriasPrimasTab() {
   // valor observado, no se suma/resta sobre lo anterior.
   function guardarConteo() {
     if (!contando) return;
-    setData((d) => ({
+    const { insumo, filas } = contando;
+    const conFecha = insumo.tipo === "ingrediente";
+    const cantidad = conFecha ? Math.round(filas.reduce((a, f) => a + f.cantidad, 0) * 1000) / 1000 : contando.cantidad;
+    setData((prev) => {
+      const d = conFecha ? reemplazarLotes(prev, "insumo", insumo.id, lotesDeFilas(prev, "insumo", insumo.id, filas)) : prev;
+      return {
       ...d,
       inventario_movimientos: [
         ...d.inventario_movimientos,
@@ -145,13 +153,14 @@ export function MateriasPrimasTab() {
           tipo: "conteo" as const,
           origen_tipo: "conteo_manual",
           item_tipo: "insumo" as const,
-          item_id: contando.insumo.id,
-          cantidad: contando.cantidad,
+          item_id: insumo.id,
+          cantidad,
           notas: "Conteo físico",
         },
       ],
-    }));
-    toast(`Stock de ${contando.insumo.nombre} actualizado a ${fNum(contando.cantidad, 2)} ${contando.insumo.unidad}`);
+      };
+    });
+    toast(`Stock de ${insumo.nombre} actualizado a ${fNum(cantidad, 2)} ${insumo.unidad}`);
     setContando(null);
   }
 
@@ -178,6 +187,7 @@ export function MateriasPrimasTab() {
       inventario_movimientos: d.inventario_movimientos.map((m) =>
         m.item_tipo === "insumo" && m.item_id === insumo.id ? { ...m, item_id: destinoId } : m
       ),
+      lotes_vencimiento: d.lotes_vencimiento?.map((l) => (l.item_tipo === "insumo" && l.item_id === insumo.id ? { ...l, item_id: destinoId } : l)),
     }));
     toast(`"${insumo.nombre}" fusionado con "${destino.nombre}" — recetas, compras y movimientos ya quedaron bajo ese insumo`);
     setFusionando(null);
@@ -475,14 +485,16 @@ export function MateriasPrimasTab() {
         }
       >
         {contando && (
-          <FormGrid>
-            <Field label={`Cantidad física (${contando.insumo.unidad})`} full>
-              <Input type="number" value={contando.cantidad} onChange={(e) => setContando({ ...contando, cantidad: Number(e.target.value) })} />
-            </Field>
-            <p className="col-span-full text-[12.5px] text-text3">
-              Reemplaza el stock calculado de {contando.insumo.nombre} a partir de hoy — no se suma a lo anterior.
-            </p>
-          </FormGrid>
+          <>
+            {contando.insumo.tipo === "ingrediente" ? (
+              <FilasConteo tipo="insumo" id={contando.insumo.id} unidad={contando.insumo.unidad} filas={contando.filas} onChange={(filas) => setContando({ ...contando, filas })} />
+            ) : (
+              <Field label={`Cantidad física (${contando.insumo.unidad})`} full>
+                <Input type="number" value={contando.cantidad} onChange={(e) => setContando({ ...contando, cantidad: Number(e.target.value) })} />
+              </Field>
+            )}
+            <p className="mt-3 text-[12.5px] text-text3">Reemplaza el stock de {contando.insumo.nombre} a partir de hoy: no se suma a lo anterior.</p>
+          </>
         )}
       </Modal>
 
@@ -794,7 +806,7 @@ export function ProductosTerminadosTab() {
   const { data, setData } = useStoreV2();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
-  const [contando, setContando] = useState<{ producto: RicordoDataV2["productos"][number]; cajas: number } | null>(null);
+  const [contando, setContando] = useState<{ producto: RicordoDataV2["productos"][number]; filas: FilaConteo[] } | null>(null);
   const umbral = data.configuracion.umbral_stock_bajo_producto;
 
   // Un solo stock por sabor (producto base), en unidades sueltas, compartido entre todas sus
@@ -815,16 +827,20 @@ export function ProductosTerminadosTab() {
 
   function abrirConteo(producto: RicordoDataV2["productos"][number], fisicoActual: number) {
     const ref = unidadesPorCajaStock(data, producto.id);
-    setContando({ producto, cajas: Math.round((fisicoActual / ref) * 100) / 100 });
+    setContando({ producto, filas: filasDeConteo(data, "producto", producto.id, Math.round((fisicoActual / ref) * 100) / 100) });
   }
 
   // Un "conteo" resetea el stock físico conocido a la fecha de hoy al valor observado (no es un
   // ajuste que se suma/resta) — mismo mecanismo que ya existe para insumos (ver calcularStock).
   function guardarConteo() {
     if (!contando) return;
-    const ref = unidadesPorCajaStock(data, contando.producto.id);
-    const unidades = Math.round(contando.cajas * ref);
-    setData((d) => ({
+    const { producto, filas } = contando;
+    const ref = unidadesPorCajaStock(data, producto.id);
+    const cajas = filas.reduce((a, f) => a + f.cantidad, 0);
+    const unidades = Math.round(cajas * ref);
+    setData((prev) => {
+      const d = reemplazarLotes(prev, "producto", producto.id, lotesDeFilas(prev, "producto", producto.id, filas));
+      return {
       ...d,
       inventario_movimientos: [
         ...d.inventario_movimientos,
@@ -836,10 +852,11 @@ export function ProductosTerminadosTab() {
           item_tipo: "producto" as const,
           item_id: contando.producto.id,
           cantidad: unidades,
-          notas: `Conteo físico: ${fNum(contando.cajas, 2)} caja(s) de ${ref}u`,
+          notas: `Conteo físico: ${fNum(cajas, 2)} caja(s) de ${ref}u`,
         },
       ],
-    }));
+      };
+    });
     toast(`Stock de ${contando.producto.nombre} actualizado a ${fNum(unidades, 0)} unidades`);
     setContando(null);
   }
@@ -910,15 +927,19 @@ export function ProductosTerminadosTab() {
         }
       >
         {contando && (
-          <FormGrid>
-            <Field label={`Cantidad física (en cajas de ${unidadesPorCajaStock(data, contando.producto.id)}u)`} full>
-              <Input type="number" value={contando.cajas} onChange={(e) => setContando({ ...contando, cajas: Number(e.target.value) })} />
-            </Field>
-            <p className="col-span-full text-[12.5px] text-text3">
-              = {fNum(contando.cajas * unidadesPorCajaStock(data, contando.producto.id), 0)} unidades sueltas. Reemplaza el stock calculado de{" "}
-              {contando.producto.nombre} a partir de hoy — no se suma a lo anterior.
+          <>
+            <FilasConteo
+              tipo="producto"
+              id={contando.producto.id}
+              unidad={unidadesPorCajaStock(data, contando.producto.id) > 1 ? `cajas de ${unidadesPorCajaStock(data, contando.producto.id)}` : "unidades"}
+              filas={contando.filas}
+              onChange={(filas) => setContando({ ...contando, filas })}
+            />
+            <p className="mt-3 text-[12.5px] text-text3">
+              Son {fNum(contando.filas.reduce((a, f) => a + f.cantidad, 0) * unidadesPorCajaStock(data, contando.producto.id), 0)} unidades sueltas. Reemplaza el stock de {contando.producto.nombre} a partir
+              de hoy: no se suma a lo anterior.
             </p>
-          </FormGrid>
+          </>
         )}
       </Modal>
     </div>
