@@ -16,7 +16,7 @@ export const GUARDADOS: { value: Guardado; label: string }[] = [
 /** Días teóricos una vez abierto y en bolsa con cierre, heladera a 4 °C y freezer a -18 °C. Son la
  * parte prudente de los rangos de foodsafety.gov, FDA y USDA. En el freezer es por calidad. */
 const VIDA_INSUMOS: [RegExp, VidaUtil][] = [
-  [/jam[oó]n/i, { heladera: 4, freezer: 30 }],
+  [/jam[oó]n/i, { heladera: 4, freezer: 60 }],
   [/pepperoni/i, { heladera: 14, freezer: 30 }],
   [/mu?[oz]+z?arella/i, { heladera: 7, freezer: 90 }],
   [/sardo|reggianito|parmesano|provolone|provoleta/i, { heladera: 14, freezer: 90 }],
